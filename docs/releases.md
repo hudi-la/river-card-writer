@@ -179,3 +179,12 @@ Rollback: previous Pages production deployment `de16b947-bd5c-4b60-865b-88a3bac5
   JS/CSS match local build bytes (following the standard share.html redirect).
 - Existing tabs load the fixes when reopened/refreshed; preserve unsaved work first.
   Full cross-device compare-and-swap conflict resolution remains outside this release.
+
+## 2026-11-27 — Whole-card vocabulary prep
+
+- Production: https://river.hudiworks.com/ ; source `a0ef8aeb93f0a520bb6b2a8927ac12ad9bad274c`, pushed and remote-verified on `codex/river-reprep-20261127` before deployment.
+- Cloudflare Pages production deployment: `9374ac11-8d1c-4a9a-a4c5-9deddb510ec2` (https://9374ac11.card-writer.pages.dev).
+- Restores the whole-card re-prep action; successful results replace prior hints atomically, with book/account and concurrent hint-change safeguards. Failed requests preserve existing hints.
+- Verified baseline/rollback: source `979498b`, deployment `a52aed00-daba-4a33-bf3d-734b1f5d011c`. No database/schema changes or production manuscript writes.
+- Validation: 844 tests across 68 files passed; production build and Pages Functions compilation passed. Production index/share HTML and every referenced JS/CSS asset returned HTTP 200 and matched local build bytes. Deployment listing confirms Production source `a0ef8ae`.
+- No paid model request was made for deployment verification. This subsequent documentation commit does not change the deployed runtime source.
