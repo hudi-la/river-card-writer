@@ -85,17 +85,6 @@ export function PrepSidebar({
 
   return (
     <aside className="prep-sidebar">
-      {/* 表头只在备料中时出现。
-          × 跟顶栏那个面板开关是同一件事，重复；「重备」几乎没人用——真要重算
-          不如直接划词备那个具体的词。两个都去掉之后，表头平时就该是空的。 */}
-      {busy && aiPolicy === 'strict' ? (
-        <header className="prep-head">
-          <span className="prep-meta">
-            {progress && progress.total > 1 ? `备料中 ${progress.done}/${progress.total}` : '备料中…'}
-          </span>
-        </header>
-      ) : null}
-
       {/* 这份稿子允许 AI 做到哪一档。spec §9.4：这个开关设错了不会报错，等发现时
           稿子已经在对方手里，只能靠让状态一直在眼前来防——所以它常驻在这儿，
           不藏进设置页。 */}
@@ -133,6 +122,27 @@ export function PrepSidebar({
         />
       ) : (
         <>
+          {busy || (targets.length > 0 && onPrepCard) ? (
+            <header className="prep-head">
+              {targets.length > 0 && onPrepCard ? (
+                <button
+                  type="button"
+                  className="prep-redo"
+                  title="生成成功后，替换这张卡现有的全部备料"
+                  disabled={busy}
+                  onClick={onPrepCard}
+                >
+                  重新备料
+                </button>
+              ) : null}
+              {busy ? (
+                <span className="prep-meta" role="status">
+                  {progress && progress.total > 1 ? `备料中 ${progress.done}/${progress.total}` : '备料中…'}
+                </span>
+              ) : null}
+            </header>
+          ) : null}
+
           {busy && targets.length === 0 ? (
             <p className="prep-empty">
               一次模型调用大约半分钟到一分钟。整章是并发跑的，边跑边出结果——这期间你可以直接开始写英文，不用等它。
@@ -145,7 +155,7 @@ export function PrepSidebar({
             <div className="prep-error">
               <p className="prep-error-head">上一次备料没成</p>
               <p className="prep-error-msg">{error}</p>
-              {onPrepCard ? (
+              {targets.length === 0 && onPrepCard ? (
                 <button className="prep-card-btn" onClick={onPrepCard}>
                   再试一次
                 </button>

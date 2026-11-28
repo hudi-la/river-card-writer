@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Workspace } from './Workspace'
 import { useBookStore } from '../state/bookStore'
+import * as prepClient from '../prep/client'
+import type { PrepResult, Target } from '../prep/types'
 
 beforeEach(() => {
   localStorage.clear()
@@ -113,6 +115,50 @@ describe('Workspace', () => {
     await new Promise((r) => setTimeout(r, 0))
     await userEvent.click(screen.getByLabelText('中英并排'))
     expect(container.querySelector('.prep-sidebar')).toBeTruthy()
+  })
+
+  it('重新备料失败时保留旧词，再试成功后只替换当前卡的备料', async () => {
+    const store = useBookStore.getState()
+    const doc = {
+      type: 'doc',
+      content: ['c0', 'c1'].map((cardId) => ({
+        type: 'card',
+        attrs: { cardId, en: ['My own writing.'] },
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: '改过的中文' }] }],
+      })),
+    }
+    const target: Target = {
+      zh: '同一个词', zhQuote: '改过的中文', category: '', priority: 1,
+      whyZhIsPrecise: '旧解释', flatTranslation: { text: '', whyItDies: '' },
+      candidates: [], noSingleWord: true, family: '',
+    }
+    const old: PrepResult = {
+      genre: 'other', genreReason: '', targets: [target, { ...target, zh: '划选过的词', byAuthor: true }],
+    }
+    const fresh: PrepResult = { ...old, targets: [{ ...target, whyZhIsPrecise: '新解释' }] }
+    store.updateDoc(doc)
+    store.appendCardHints('c0', old)
+    store.appendCardHints('c1', old)
+    const request = vi.spyOn(prepClient, 'requestPrep')
+      .mockResolvedValueOnce({ ok: false, error: '模型暂时不可用' })
+      .mockResolvedValueOnce({ ok: true, value: fresh })
+
+    try {
+      render(<Workspace />)
+      await userEvent.click(screen.getByLabelText('中英并排'))
+      const redo = await screen.findByRole('button', { name: '重新备料' })
+      await userEvent.click(redo)
+      await screen.findByText('模型暂时不可用')
+      expect(useBookStore.getState().activeBook()?.hints?.c0).toEqual(old)
+      await userEvent.click(redo)
+      await waitFor(() => expect(useBookStore.getState().activeBook()?.hints?.c0).toEqual(fresh))
+      expect(useBookStore.getState().activeBook()?.hints?.c1).toEqual(old)
+      expect(useBookStore.getState().activeBook()?.doc.content[0].attrs.en).toEqual(['My own writing.'])
+      expect(request).toHaveBeenCalledTimes(2)
+      expect(request).toHaveBeenLastCalledWith(['改过的中文'], expect.any(Object))
+    } finally {
+      request.mockRestore()
+    }
   })
 
   it('关掉备料边栏后再进一次双语，它还是打开的——不记上一次的关闭', async () => {

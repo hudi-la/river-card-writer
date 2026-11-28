@@ -17,7 +17,7 @@ import { useEditorBridge } from '../state/editorBridge'
 import { useToastStore } from '../state/toastStore'
 import { requestPrep, requestTranslation, requestWord, makeFetchFreqs } from '../prep/client'
 import { createVerifier, type Tier } from '../prep/verify'
-import { runPrep, type CardInput } from '../prep/runPrep'
+import { hasContent, runPrep, type CardInput } from '../prep/runPrep'
 import { toAiPolicy } from '../prep/types'
 import { usePrepBridge } from '../state/prepBridge'
 
@@ -91,6 +91,7 @@ export function Workspace() {
   const setAiPolicy = useBookStore((s) => s.setAiPolicy)
   const mergeVerified = useBookStore((s) => s.mergeVerified)
   const appendCardHints = useBookStore((s) => s.appendCardHints)
+  const replaceCardHints = useBookStore((s) => s.replaceCardHints)
   const setCardTranslation = useBookStore((s) => s.setCardTranslation)
   const setPrepPhrase = usePrepBridge((s) => s.setPrepPhrase)
   const railDragRef = useRef<RailDragState | null>(null)
@@ -214,54 +215,59 @@ export function Workspace() {
 
   // 备料的共同通路。刻意不做自动后台备料：作者还在改的时候它在烧钱，而且那不是
   // "被动的好画布"该干的事。备料永远是按下去的。
-  const runPrepOn = async (cards: CardInput[], label: string) => {
+  const runPrepOn = async (card: CardInput, sourceBook: Book) => {
     const showToast = useToastStore.getState().show
-    if (cards.length === 0) {
-      showToast({ text: '这些卡都已经备过了。想重算某一张，把光标放进去按「备这张卡」。', kind: 'info' })
-      return
-    }
+    const { cardId } = card
+    const owner = useAuthStore.getState().session?.user.id
+    const sameOwner = () => useAuthStore.getState().session?.user.id === owner
+    let applied = false
     stopRef.current = false
-    const ids = cards.map((c) => c.cardId)
     setPrepErrors((prev) => {
       const next = { ...prev }
-      for (const id of ids) delete next[id]
+      delete next[cardId]
       return next
     })
     setPrepWarnings((prev) => {
       const next = { ...prev }
-      for (const id of ids) delete next[id]
+      delete next[cardId]
       return next
     })
-    setPreppingCards((prev) => new Set([...prev, ...ids]))
+    setPreppingCards((prev) => new Set([...prev, cardId]))
     try {
-      const out = await runPrep(cards, {
-        requestPrep: (zhTexts) => requestPrep(zhTexts, { settled: book?.settled }),
+      const out = await runPrep([card], {
+        requestPrep: (zhTexts) => requestPrep(zhTexts, { settled: sourceBook.settled }),
         verify,
-        onCardDone: (cardId, result) => appendCardHints(cardId, result),
+        onCardDone: (id, result) => {
+          applied = sameOwner() && replaceCardHints(sourceBook.id, id, result, sourceBook.hints?.[id])
+        },
         onWarnings: (w) => {
-          const id = ids[0]
-          setPrepWarnings((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), ...w] }))
+          if (applied) setPrepWarnings((prev) => ({ ...prev, [cardId]: w }))
         },
         onTiers: (m) => {
-          setTiers((prev) => new Map([...prev, ...m]))
+          if (!applied || !sameOwner()) return
+          if (useBookStore.getState().activeBook()?.id === sourceBook.id) {
+            setTiers((prev) => new Map([...prev, ...m]))
+          }
           // 同时落盘，否则刷新就全没了
-          mergeVerified(Object.fromEntries(m))
+          mergeVerified(Object.fromEntries(m), sourceBook.id)
         },
         onProgress: (done, total) => setProgress({ done, total }),
         onError: (cardId, error) => {
+          if (!sameOwner()) return
           setPrepErrors((prev) => ({ ...prev, [cardId]: error }))
           showToast({ text: `备料失败：${error}`, kind: 'error', durationMs: 5000 })
         },
         shouldStop: () => stopRef.current,
       })
-      const parts = [`${label}：${out.done} 张卡`]
-      if (out.failed > 0) parts.push(`${out.failed} 张失败`)
-      if (out.stopped) parts.push('已停下')
-      showToast({ text: parts.join('，'), kind: out.failed > 0 ? 'info' : 'success' })
+      if (applied && sameOwner()) {
+        showToast({ text: '备料完成', kind: 'success' })
+      } else if (out.done > 0 && sameOwner()) {
+        showToast({ text: '卡片或备料已变动，请重新发起备料', kind: 'info' })
+      }
     } finally {
       setPreppingCards((prev) => {
         const next = new Set(prev)
-        for (const id of ids) next.delete(id)
+        next.delete(cardId)
         return next
       })
       setProgress(null)
@@ -326,13 +332,17 @@ export function Workspace() {
   // 「备这张卡」：一次调用，只等你现在要写的那一段。显式动作，所以总是重跑。
   const prepThisCard = () => {
     const card = cardsFromEditor().find((c) => c.cardId === activeCardId)
-    if (!card) {
+    if (!card || !book) {
       useToastStore.getState().show({ text: '先把光标放进一张卡里', kind: 'info' })
+      return
+    }
+    if (!hasContent(card)) {
+      useToastStore.getState().show({ text: '这张卡还没有中文正文', kind: 'info' })
       return
     }
     // 同一张卡不重复发；别的卡照常可以同时排上。
     if (preppingCards.has(card.cardId)) return
-    return runPrepOn([card], '备料完成')
+    return runPrepOn(card, book)
   }
 
   // 「翻译」：把光标所在这张卡逐段直译。显式动作，所以总是重跑、直接覆盖上一次。

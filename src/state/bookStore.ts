@@ -111,11 +111,12 @@ type BookState = {
   importUniversalCards: (cards: any[]) => void
   updateDoc: (doc: object) => void
   setAiPolicy: (policy: AiPolicy) => void
-  // 只有追加，没有替换。作者说过：不要把他正在用的东西覆盖掉。
+  // 划词「加词」只追加，整张卡重新备料才替换。
   appendCardHints: (cardId: string, result: PrepResult) => void
+  replaceCardHints: (bookId: string, cardId: string, result: PrepResult, previous: PrepResult | undefined) => boolean
   // 「给译文」档的整句译文，按 cardId 存，跟词卡（hints）分开放。重译直接覆盖。
   setCardTranslation: (cardId: string, translation: string[]) => void
-  mergeVerified: (tiers: Record<string, Tier>) => void
+  mergeVerified: (tiers: Record<string, Tier>, bookId?: string) => void
   recordConfirmedUse: (cardId: string, enText: string) => void
   openDoc: () => void
   addBox: (name: string) => Box | undefined
@@ -708,7 +709,11 @@ export const useBookStore = create<BookState>((set, get) => {
   }
 
   function withActiveBook<T>(mutate: (book: Book) => { book: Book; result: T }): T | undefined {
-    const book = get().activeBook()
+    return withBook(get().library.activeBookId, mutate)
+  }
+
+  function withBook<T>(id: string | null, mutate: (book: Book) => { book: Book; result: T }): T | undefined {
+    const book = get().library.books.find((entry) => entry.id === id)
     if (!book) return undefined
     const { book: mutated, result } = mutate(book)
     // 每次通过这条路径改书（正文/盒子/卡片……）都重新盖 updatedAt 时间戳，供 sync
@@ -845,9 +850,9 @@ export const useBookStore = create<BookState>((set, get) => {
         result: undefined,
       }))
     },
-    mergeVerified: (tiers) => {
+    mergeVerified: (tiers, bookId) => {
       if (Object.keys(tiers).length === 0) return
-      withActiveBook((book) => ({
+      withBook(bookId ?? get().library.activeBookId, (book) => ({
         book: { ...book, verified: { ...(book.verified ?? {}), ...tiers } },
         result: undefined,
       }))
@@ -870,6 +875,16 @@ export const useBookStore = create<BookState>((set, get) => {
         const merged = { ...prev, targets: [...added, ...prev.targets] }
         return { book: { ...book, hints: { ...book.hints, [cardId]: merged } }, result: undefined }
       })
+    },
+    replaceCardHints: (bookId, cardId, result, previous) => {
+      const book = get().library.books.find((entry) => entry.id === bookId)
+      if (!book || book.hints?.[cardId] !== previous) return false
+      const cards = book.doc?.content
+      if (!Array.isArray(cards) || !cards.some((card) => card?.attrs?.cardId === cardId)) return false
+      return withBook(bookId, (current) => ({
+        book: { ...current, hints: { ...current.hints, [cardId]: result } },
+        result: true,
+      })) ?? false
     },
     setCardTranslation: (cardId, translation) => {
       withActiveBook((book) => ({

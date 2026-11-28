@@ -181,12 +181,12 @@ describe('PrepSidebar', () => {
     ])
   })
 
-  it('不备料时表头是空的——× 跟顶栏开关重复，「重备」几乎没人用，都去掉了', () => {
+  it('没有操作或进度时不渲染备料表头', () => {
     const { container } = sidebar()
     expect(container.querySelector('header')).toBeNull()
   })
 
-  it('备料中才出表头，只说进度', () => {
+  it('备料中在表头显示进度', () => {
     const { container } = sidebar({ busy: true, progress: { done: 1, total: 3 } })
     expect(container.querySelector('header')?.textContent).toContain('备料中 1/3')
   })
