@@ -896,3 +896,23 @@ it('keeps cloud content until the pre-clear safeguard succeeds, then retries the
     expect(upsertMock).toHaveBeenCalledOnce()
   } finally { stop(); vi.useRealTimers() }
 })
+
+it('uploads repaired cloud card IDs with existing hints and English preserved', async () => {
+ const { useBookStore } = await import('./bookStore')
+ localStorage.clear(); useBookStore.getState().__resetForTest()
+ useBookStore.getState().setLibrary({books:[],activeBookId:null,universalBoxes:[]})
+ const id='00000000-0000-4000-8000-000000000007'
+ const card={...cardWithId('duplicate','正文'),attrs:{cardId:'duplicate',en:['Original English']}}
+ const book={...makeBook(id),doc:{type:'doc',content:[card,structuredClone(card)]},hints:{duplicate:{genre:'other',genreReason:'existing',targets:[]}},translations:{duplicate:['Original model translation']},updatedAt:'2026-01-01T00:00:00Z'} as Book
+ const {client,upsertMock}=makeMockClient([bookToRow(book,'owner-1',0)])
+ const stop=startSync(useBookStore,client,'owner-1',{debounceMs:1})
+ try {
+  await vi.waitFor(()=>expect(upsertMock).toHaveBeenCalled())
+  const row=upsertMock.mock.calls[0][0][0]
+  const cards=row.data.doc.content
+  expect(new Set(cards.map((c:any)=>c.attrs.cardId)).size).toBe(2)
+  expect(cards.map((c:any)=>c.attrs.en)).toEqual([['Original English'],['Original English']])
+  expect(row.data.hints[cards[1].attrs.cardId]).toEqual(book.hints!.duplicate)
+  expect(row.data.translations[cards[1].attrs.cardId]).toEqual(['Original model translation'])
+ } finally {stop()}
+})

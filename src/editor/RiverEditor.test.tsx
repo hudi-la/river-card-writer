@@ -309,3 +309,24 @@ it('applies an externally replaced document to the mounted editor without changi
   expect(JSON.stringify(useBookStore.getState().activeBook()!.doc)).toContain('远端刚到的完整正文')
   view.unmount(); cleanup()
 })
+
+it('pasting a duplicate card persists separate IDs and complete copied hints and model translations', async () => {
+  const { act, waitFor } = await import('@testing-library/react')
+  const { useEditorBridge } = await import('../state/editorBridge')
+  const s=useBookStore.getState(), book=s.activeBook()!
+  const card={type:'card',attrs:{cardId:'original',en:['Handwritten English'],enSrc:'fingerprint'},content:[{type:'paragraph',content:[{type:'text',text:'人工测试正文'}]}]}
+  const hints={genre:'other',genreReason:'test',targets:[{zh:'测试',candidates:[]}]}
+  s.setLibrary({...s.library,books:[{...book,doc:{type:'doc',content:[card]},hints:{original:hints as any},translations:{original:['Old model translation']}}]})
+  render(<RiverEditor />)
+  await waitFor(()=>expect(useEditorBridge.getState().editor).toBeTruthy())
+  const editor=useEditorBridge.getState().editor!
+  act(()=>{editor.commands.insertContentAt(0,card)})
+  await waitFor(()=>expect(useBookStore.getState().activeBook()!.doc.content).toHaveLength(2))
+  const saved=useBookStore.getState().activeBook()!, ids=saved.doc.content.map((c:any)=>c.attrs.cardId)
+  expect(new Set(ids).size).toBe(2)
+  expect(ids[1]).toBe('original')
+  expect(saved.hints![ids[0]]).toEqual(hints)
+  expect(saved.hints!.original).toEqual(hints)
+  expect(saved.translations![ids[0]]).toEqual(['Old model translation'])
+  expect(saved.doc.content.map((c:any)=>c.attrs.en)).toEqual([['Handwritten English'],['Handwritten English']])
+})

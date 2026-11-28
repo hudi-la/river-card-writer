@@ -1,3 +1,4 @@
+import { CARD_REKEYS, type CardRekey } from '../state/cardIdentity'
 import { Node, Extension, InputRule, mergeAttributes } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
@@ -797,22 +798,43 @@ export const assignCardIds = Extension.create({
   addProseMirrorPlugins() {
     return [
       new Plugin({
-        appendTransaction: (_transactions, _oldState, newState) => {
+        appendTransaction: (transactions, oldState, newState) => {
           const tr = newState.tr
           let modified = false
           // 先把每张卡当前的底色抄一份下来，边发 id 边更新。同一个 transaction 里
           // 一次生出多张卡（粘贴、搬运、拆卡）时，前面刚定下的色要参与后面那张的
           // 判断——newState.doc 是发 id 之前的快照，光读它看不到本轮分出去的色。
+          const rekeys: CardRekey[] = []
+          const reserved = new Set<string>()
+          const keepAt = new Map<string, number>()
+          newState.doc.forEach(node => { if (node.attrs.cardId) reserved.add(node.attrs.cardId) })
+          // Preserve the existing card even when a pasted copy precedes it.
+          oldState.doc.forEach((node, pos) => {
+            const id = node.attrs.cardId
+            if (!id || keepAt.has(id)) return
+            let mapped = pos
+            for (const transaction of transactions) mapped = transaction.mapping.map(mapped, 1)
+            if (newState.doc.nodeAt(mapped)?.attrs.cardId === id) keepAt.set(id, mapped)
+          })
+          newState.doc.forEach((node, pos) => {
+            if (node.attrs.cardId && !keepAt.has(node.attrs.cardId)) keepAt.set(node.attrs.cardId, pos)
+          })
           const colors: (string | null)[] = []
           newState.doc.forEach((node) => colors.push(cardColorOf(node)))
           newState.doc.forEach((node, pos, index) => {
-            if (node.type.name !== 'card' || node.attrs.cardId) return
+            if (node.type.name !== 'card') return
+            const previous = node.attrs.cardId
+            if (previous && keepAt.get(previous) === pos) return
             const banned = new Set([colors[index - 1], colors[index + 1]].filter((c): c is string => !!c))
-            const id = pickCardId(banned)
+            let id = pickCardId(banned)
+            while (reserved.has(id)) id = pickCardId(banned)
+            reserved.add(id)
+            if (previous) rekeys.push({ from: previous, to: id })
             tr.setNodeAttribute(pos, 'cardId', id)
             colors[index] = node.attrs.color || autoCardColor(id)
             modified = true
           })
+          if (rekeys.length) tr.setMeta(CARD_REKEYS, rekeys)
           return modified ? tr : null
         },
       }),

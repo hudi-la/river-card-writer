@@ -1,3 +1,4 @@
+import { repairBookCardIds, copyCardAssociations, type CardRekey } from './cardIdentity'
 import { persistDrafts, recoverDrafts, reportLocalSave } from './localDrafts'
 import { create } from 'zustand'
 import { nanoid } from 'nanoid'
@@ -109,7 +110,7 @@ type BookState = {
   // UNIVERSAL_BOX_ID，找不到就并进第一个）并持久化（合并逻辑见 backup.ts 的
   // mergeUniversalCards）——只增不减，重复导入不产生重复卡。
   importUniversalCards: (cards: any[]) => void
-  updateDoc: (doc: object) => void
+  updateDoc: (doc: object, rekeys?: CardRekey[]) => void
   setAiPolicy: (policy: AiPolicy) => void
   // 划词「加词」只追加，整张卡重新备料才替换。
   appendCardHints: (cardId: string, result: PrepResult) => void
@@ -557,7 +558,7 @@ export function normalizeBook(raw: any): Book {
     // 更糟的是本地读回来的残缺版本 updatedAt 还是新的，同步时会把它推回云端，
     // 云端那份也跟着没。摊开写法让这类 bug 不可能再发生：新字段默认活下来，
     // 需要校验的才显式处理。
-    return dropLegacy({ ...raw, id: raw.id, title: raw.title, doc: raw.doc, boxes, updatedAt, cover })
+    return repairBookCardIds(dropLegacy({ ...raw, id: raw.id, title: raw.title, doc: raw.doc, boxes, updatedAt, cover }))
   }
   // 旧格式迁移：每章 → [章标题卡, ...该章的卡]，顺次拼进一个大 doc。
   const chapters = Array.isArray(raw.chapters) ? raw.chapters : []
@@ -572,7 +573,7 @@ export function normalizeBook(raw: any): Book {
     content.push(...chapterCards)
   }
   const doc = content.length > 0 ? { type: 'doc', content } : structuredClone(EMPTY_DOC)
-  return dropLegacy({ ...raw, id: raw.id, title: raw.title, doc, boxes, updatedAt, cover })
+  return repairBookCardIds(dropLegacy({ ...raw, id: raw.id, title: raw.title, doc, boxes, updatedAt, cover }))
 }
 
 export function normalizeLibrary(raw: any): Library {
@@ -611,14 +612,14 @@ export function load(): Library {
     const raw = localStorage.getItem(LIBRARY_KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (parsed && Array.isArray(parsed.books)) return recoverDrafts(normalizeLibrary(parsed))
+      if (parsed && Array.isArray(parsed.books)) return normalizeLibrary(recoverDrafts(normalizeLibrary(parsed)))
     }
   } catch {}
 
   const migrated = loadOldSingleBookAsLibrary()
-  if (migrated) return recoverDrafts(migrated)
+  if (migrated) return normalizeLibrary(recoverDrafts(migrated))
 
-  return recoverDrafts({ books: [starterBook()], activeBookId: null, universalBoxes: defaultUniversalBoxes() })
+  return normalizeLibrary(recoverDrafts({ books: [starterBook()], activeBookId: null, universalBoxes: defaultUniversalBoxes() }))
 }
 
 // 自动本地快照的最后一道保险（snapshots.ts）挂在这里：每次真正落盘之后，顺手判断
@@ -806,12 +807,12 @@ export const useBookStore = create<BookState>((set, get) => {
     // （cw_universal 同步走的是 setLibrary 之外的合并路径，见 sync.ts）。
     setLibrary: (library) => {
       const incoming = (library as any).universalBoxes
-      const merged = { ...library, universalBoxes: isValidBoxArray(incoming) ? incoming : get().library.universalBoxes }
+      const merged = { ...library, books: library.books.map(repairBookCardIds), universalBoxes: isValidBoxArray(incoming) ? incoming : get().library.universalBoxes }
       persist(merged)
       set({ library: merged })
     },
     importBooks: (books) => {
-      const merged = mergeImported(get().library, books)
+      const merged = mergeImported(get().library, books.map(repairBookCardIds))
       const library = { ...merged, universalBoxes: get().library.universalBoxes }
       persist(library)
       set({ library })
@@ -827,8 +828,8 @@ export const useBookStore = create<BookState>((set, get) => {
       persist(library)
       set({ library })
     },
-    updateDoc: (doc) => {
-      withActiveBook((book) => ({ book: { ...book, doc }, result: undefined }))
+    updateDoc: (doc, rekeys = []) => {
+      withActiveBook((book) => ({ book: repairBookCardIds(copyCardAssociations({ ...book, doc }, rekeys)), result: undefined }))
     },
     setAiPolicy: (aiPolicy) => {
       withActiveBook((book) => ({ book: { ...book, aiPolicy }, result: undefined }))

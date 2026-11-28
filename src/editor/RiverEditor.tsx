@@ -1,3 +1,4 @@
+import { CARD_REKEYS, type CardRekey } from '../state/cardIdentity'
 import { commitEditorDocument } from './documentSave'
 import { NOTE_EDITING_ENABLED } from '../noteEditing'
 import { useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react'
@@ -219,9 +220,10 @@ export function RiverEditor() {
     ],
     content: book?.doc ?? EMPTY_DOC,
     immediatelyRender: false,
-    onUpdate: ({ editor }) => {
+    onUpdate: ({ editor, transaction, appendedTransactions }) => {
+      const rekeys: CardRekey[] = [transaction, ...appendedTransactions].flatMap(tr => tr.getMeta(CARD_REKEYS) ?? [])
       const doc = editor.getJSON()
-      if (commitEditorDocument(mountedBookId.current, documentBase.current, doc)) {
+      if (commitEditorDocument(mountedBookId.current, documentBase.current, doc, rekeys)) {
         documentBase.current = doc
       } else {
         const latest = useBookStore.getState().library.books.find(b => b.id === mountedBookId.current)

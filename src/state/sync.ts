@@ -401,7 +401,18 @@ export function startSync(
     const boxes = mergeUniversalBoxes(cur.universalBoxes ?? defaultUniversalBoxes(), cloudBox ? rowToUniversal(cloudBox) : [])
     setLocal({ ...cur, books: plan.merged, universalBoxes: boxes,
       activeBookId: cur.activeBookId && plan.merged.some(b => b.id === cur.activeBookId) ? cur.activeBookId : null })
-    for (const book of plan.toUpload) if (!pendingDeletes.has(book.id)) pendingUpserts.set(book.id, book)
+    const repairedBooks = store.getState().library.books
+    for (const book of plan.toUpload) if (!pendingDeletes.has(book.id)) {
+      pendingUpserts.set(book.id, repairedBooks.find(b => b.id === book.id) ?? book)
+    }
+    // A downloaded legacy document may be repaired by setLibrary. Upload that
+    // exact preserved-content revision, without promoting stale local timestamps.
+    for (const book of repairedBooks) {
+      const merged = plan.merged.find(b => b.id === book.id)
+      if (merged && JSON.stringify(book) !== JSON.stringify(merged) && !pendingDeletes.has(book.id)) {
+        pendingUpserts.set(book.id, book)
+      }
+    }
     // setLibrary may recover another tab's independently persisted new books.
     for (const book of store.getState().library.books) if (!rows.some(r => r.id === book.id)) pendingUpserts.set(book.id, book)
     if (!cloudBox || JSON.stringify(boxes) !== JSON.stringify(rowToUniversal(cloudBox))) pendingUniversal = boxes

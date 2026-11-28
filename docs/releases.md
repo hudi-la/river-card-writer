@@ -188,3 +188,13 @@ Rollback: previous Pages production deployment `de16b947-bd5c-4b60-865b-88a3bac5
 - Verified baseline/rollback: source `979498b`, deployment `a52aed00-daba-4a33-bf3d-734b1f5d011c`. No database/schema changes or production manuscript writes.
 - Validation: 844 tests across 68 files passed; production build and Pages Functions compilation passed. Production index/share HTML and every referenced JS/CSS asset returned HTTP 200 and matched local build bytes. Deployment listing confirms Production source `a0ef8ae`.
 - No paid model request was made for deployment verification. This subsequent documentation commit does not change the deployed runtime source.
+
+## 2026-11-27 — Unique card identities without content loss
+
+- Based on verified production `a0ef8ae` / Pages `9374ac11-8d1c-4a9a-a4c5-9deddb510ec2`.
+- Reproduced complete-card insertion retaining an existing ID in the previous source. The ID plugin previously filled only missing IDs; ordinary split already generates a new ID. Historical user action cannot be inferred from the stored document alone.
+- All editor transactions now enforce unique IDs, retaining the original card's ID even when a pasted copy precedes it. Transaction rekey metadata copies existing vocabulary and model-translation associations to the copy; no original entries are removed. Undo/redo retain uniqueness.
+- Loading, draft recovery, backup import, cloud download and document writes repair historical duplicates deterministically. Only duplicate IDs change; every card's content, handwriting, formatting and attributes remain intact. Existing vocabulary/model-translation maps are retained and copied, not guessed or reassigned destructively. Existing timestamps are preserved so stale local text cannot outrank a newer cloud revision solely because of migration.
+- Before live repair, a private named cloud version was saved through the production UI. Its downloaded backup was checked locally: 24 cards, two rekeys, exact equality of all card fields except IDs, all original associations retained and copied associations equal. Private files are excluded from Git/build output.
+- Verification: 851 tests across 70 files; production build. Added regressions cover duplicate insertion before/after original, undo/redo, split, legacy repair, idempotence/collision avoidance, independent re-prep, editor persistence of associations, and cloud round-trip repair. No new diagnostics in changed runtime modules (repository has pre-existing TypeScript test errors).
+- Code rollback: previous Pages deployment above. Keep repaired user content and additive association entries; do not restore an old manuscript snapshot over subsequent edits. No schema or model-service changes.
