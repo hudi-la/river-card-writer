@@ -155,3 +155,15 @@ describe('SelectionToolbar', () => {
     expect(editor.getJSON().content![0].attrs.color).toBe(null)
   })
 })
+
+it('hides the stale Chinese bubble when native selection moves into English', async () => {
+ const { act } = await import('@testing-library/react')
+ const editor=makeEditor();selectRange(editor,2,7)
+ const {container}=mount(editor)
+ await act(async()=>{await new Promise(resolve=>setTimeout(resolve,0))})
+ const english=container.querySelector('.card-en-p')!
+ english.innerHTML='<p>English</p>'
+ act(()=>{const r=document.createRange();r.selectNodeContents(english.firstChild!);const s=window.getSelection()!;s.removeAllRanges();s.addRange(r);document.dispatchEvent(new Event('selectionchange'))})
+ expect(container.querySelector('.selection-toolbar--inactive')).not.toBeNull()
+ editor.destroy()
+})

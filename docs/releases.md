@@ -215,3 +215,13 @@ Rollback: previous Pages production deployment `de16b947-bd5c-4b60-865b-88a3bac5
 - Release validation: 859 tests across 71 files passed; production build passed. No TypeScript diagnostics in changed runtime modules or new tests (repository retains pre-existing test diagnostics). Native browser regression verified that toggling the second paragraph's list leaves the preceding heading unchanged.
 - Published source `fd046949ab9e4d44df2144083234ba28f16e1d13`, pushed and remote-verified on `codex/river-reprep-20261127`. Production deployment `9978440e-4db4-4976-99ec-523066cff4c9` (https://9978440e.card-writer.pages.dev).
 - Verified https://river.hudiworks.com/ index/share HTML and all four referenced JS/CSS assets: HTTP 200 and exact build-byte equality. Pages listing confirms Production/main source `fd04694`. This follow-up documentation commit does not alter the deployed runtime.
+
+## 2026-11-28 — Match English formatting to the existing selection interaction
+
+- Baseline verified against production `fd04694` / Pages `9978440e-4db4-4976-99ec-523066cff4c9`.
+- Corrects the previous release's UI mismatch: removes the English card-top text-button row. Both languages now share paragraph-format controls, icon definitions, grouping and selection-preserving activation. English formatting appears only for a non-empty English selection, beside its visible range; it follows scrolling and hides when selection collapses or leaves the field.
+- Retains native English editing/undo and existing additive `enFormat` persistence. No manuscript, translation, hints, ID or database migration. Existing text and independently saved formats remain unchanged by this UI-only update.
+- Hide a stale Chinese bubble when the DOM selection enters English, since native selection changes do not dispatch ProseMirror transactions. Preserve selected text while using formatting controls; quote/note/list toggles follow the existing Chinese interaction.
+- Browser checks on synthetic data: Chinese-to-English selection switching shows only the applicable menu; inline formatting remains selected and persists after refresh; on a 30-paragraph card, the menu appears beside selected paragraph 20 after scrolling, and only that paragraph is bold after save/reload. No real manuscript edited for verification.
+- Rollback is the baseline Pages deployment above; leave all manuscript data and format metadata intact.
+- Validation: 863 tests across 72 files passed; production build passed; no diagnostics in changed runtime modules/new tests (pre-existing repository test typing errors remain).

@@ -1,3 +1,4 @@
+import { EnglishSelectionToolbar } from './EnglishSelectionToolbar'
 import { useEffect, useRef } from 'react'
 import { NodeViewWrapper, NodeViewContent, type NodeViewProps } from '@tiptap/react'
 import { GripVertical } from 'lucide-react'
@@ -24,16 +25,18 @@ function EnField({
   style,
   placeholder,
   onCommit,
+  onColor,
 }: {
   paragraphs: string[]
   format: EnParagraph[] | null
   style: string
   placeholder?: string
+  onColor: (color: string | null) => void
   onCommit: (paragraphs: string[], format: EnParagraph[] | null) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const initial = useRef('')
-  const lastSelection = useRef<Range | null>(null)
+  const toolbar = useRef<HTMLDivElement>(null)
 
   // CRITICAL：依赖数组故意是空的。innerHTML 只在挂载时写一次——打字期间重写
   // children 等于把光标踢回第一个字。外部换了值时整个组件会被 key 换掉（见
@@ -67,19 +70,15 @@ function EnField({
     }
     syncEmpty(el)
   }
-  const options = [['正文', 'p'], ['章', 'h1'], ['节', 'h2'], ['二级', 'h3'], ['引用', 'blockquote'], ['注', 'pre']]
   return (
     <div className="en-editor" onBlur={e => {
-      if (e.relatedTarget instanceof globalThis.Node && e.currentTarget.contains(e.relatedTarget)) return
+      if (e.relatedTarget instanceof globalThis.Node && (e.currentTarget.contains(e.relatedTarget) || toolbar.current?.contains(e.relatedTarget))) return
       const el = ref.current
       if (!el) return
       const next = readEnFormat(el)
       if (JSON.stringify(next) !== initial.current) onCommit(enPlain(next), next)
     }}>
-    <div className="en-format-toolbar" role="toolbar" aria-label="英文格式">
-      {options.map(([label, tag]) => <button key={tag} type="button" aria-label={`英文${label}`} onMouseDown={e => { e.preventDefault(); command('formatBlock', tag) }} onClick={e => { if (e.detail === 0) { ref.current?.focus(); if (lastSelection.current) { const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(lastSelection.current) }; command('formatBlock', tag) } }}>{label}</button>)}
-      {([['列表', 'insertUnorderedList'], ['加粗', 'bold'], ['斜体', 'italic'], ['下划线', 'underline'], ['删除线', 'strikeThrough']] as const).map(([label, cmd]) => <button key={cmd} type="button" aria-label={`英文${label}`} onMouseDown={e => { e.preventDefault(); command(cmd) }} onClick={e => { if (e.detail === 0) { ref.current?.focus(); if (lastSelection.current) { const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(lastSelection.current) }; command(cmd) } }}>{label}</button>)}
-    </div>
+    <EnglishSelectionToolbar field={ref} toolbar={toolbar} command={command} onColor={onColor} />
     <div
       ref={ref}
       className="card-en-p"
@@ -91,10 +90,6 @@ function EnField({
       spellCheck
       suppressContentEditableWarning
       onInput={(e) => syncEmpty(e.currentTarget)}
-      onSelect={() => {
-        const selection = window.getSelection()
-        if (selection?.rangeCount && ref.current?.contains(selection.anchorNode)) lastSelection.current = selection.getRangeAt(0).cloneRange()
-      }}
       // 粘贴只取 text/plain。contenteditable="true" 下浏览器默认会把源格式
       // （字号、颜色、HTML）一起带进来，所以这道闸是必须的。
       // 用 execCommand 插入——它过时但到处都在，而且插入会留在浏览器的原生
@@ -223,6 +218,7 @@ export function CardView({ node, updateAttributes, editor }: NodeViewProps) {
           style={zhStyles.length === 1 ? zhStyles[0] : 'body'}
           placeholder={en == null ? '开始写…' : undefined}
           onCommit={commit}
+          onColor={color => updateAttributes({ color })}
         />
         {state !== 'unwritten' ? (
           <div className="card-en-confirm">
