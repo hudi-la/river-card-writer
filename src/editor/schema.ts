@@ -1,3 +1,4 @@
+import { validEnFormat } from './enFormat'
 import { CARD_REKEYS, type CardRekey } from '../state/cardIdentity'
 import { Node, Extension, InputRule, mergeAttributes } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
@@ -519,15 +520,15 @@ export const Card = Node.create({
         parseHTML: (el) => (el as HTMLElement).getAttribute('data-card-note') || '',
         renderHTML: (attrs) => (attrs.note ? { 'data-card-note': attrs.note } : {}),
       },
-      // 作者自己写的英文，每段一个字符串。null = 没写过。
-      // 刻意是纯文本数组而不是 ProseMirror 片段：段落一一对应，所以英文不需要
-      // 自带段落样式（章名/标题/列表/引用/注全部按序号从对应的中文段继承）。这个
-      // 决定连带消掉了"第二个编辑器 + 派生文档 + 写回桥"的全部复杂度。
-      //
-      // CRITICAL：en.length === 本卡段落数 是不变量。形状不对一律当"没写过"，
-      // 绝不好心补齐或截断——补出来的英文跟中文对不上，比没有更有害。
-      // JSON 路径（getJSON/setContent）不走 parseHTML，所以 CardView 读取时还要
-      // 再用 isValidEn 兜一层。
+      // en remains the authoritative plain text for old clients, exports and MCP.
+      // enFormat is additive, exact-text-bound formatting metadata.
+      enFormat: {
+        default: null,
+        parseHTML: el => {
+          try { return validEnFormat(JSON.parse(el.getAttribute('data-en-format') || 'null'), JSON.parse(el.getAttribute('data-en') || 'null')) } catch { return null }
+        },
+        renderHTML: attrs => attrs.enFormat ? { 'data-en-format': JSON.stringify(attrs.enFormat) } : {},
+      },
       en: {
         default: null,
         parseHTML: (el) => {
@@ -590,6 +591,9 @@ export const Card = Node.create({
             const wasConfirmed =
               confirmState(cardNode.attrs.en, cardNode.attrs.enSrc || '', zhBefore.join('\n')) === 'confirmed'
             const plan = splitEn(cardNode.attrs.en, zhBefore, paraIndex, atBoundary, wasConfirmed)
+            const format = validEnFormat(cardNode.attrs.enFormat, cardNode.attrs.en)
+            const firstFormat = format ? (plan.second.en ? format.slice(0, paraIndex) : format) : null
+            const secondFormat = format && plan.second.en ? format.slice(paraIndex) : null
             const now = new Date().toISOString()
             const cardPos = $from.before(cardDepth)
 
@@ -601,6 +605,7 @@ export const Card = Node.create({
 
             // 前半张还在原位
             applyEnState(tr, cardPos, plan.first, now)
+            tr.setNodeAttribute(cardPos, 'enFormat', firstFormat)
 
             // 清掉新 card 继承来的 cardId，交给 assignCardIds 补新 id；同时落它的英文。
             // CRITICAL：tr.split() 会把 en/enSrc 一并复制给新卡，所以这里必须显式
@@ -612,6 +617,7 @@ export const Card = Node.create({
                 const secondPos = $pos.before(d)
                 tr.setNodeAttribute(secondPos, 'cardId', null)
                 applyEnState(tr, secondPos, plan.second, now)
+                tr.setNodeAttribute(secondPos, 'enFormat', secondFormat)
                 break
               }
             }
@@ -654,9 +660,12 @@ export const Card = Node.create({
                 confirmState(prevCard.attrs.en, prevCard.attrs.enSrc || '', prevZh.join('\n')) === 'confirmed' &&
                 confirmState(curCard.attrs.en, curCard.attrs.enSrc || '', curZh.join('\n')) === 'confirmed'
               const merged = mergeEn(prevCard.attrs.en, curCard.attrs.en, [...prevZh, ...curZh], bothConfirmed)
+              const formatFor = (card: PMNode) => validEnFormat(card.attrs.enFormat, card.attrs.en) ?? (card.attrs.en || []).flatMap((t: string) => t.split('\n').filter(t => t.trim()).map(text => ({ style: card.childCount === 1 ? card.firstChild?.attrs.style || 'body' : 'body', runs: [{ text }] })))
+              const format = prevCard.attrs.enFormat || curCard.attrs.enFormat ? [...formatFor(prevCard), ...formatFor(curCard)] : null
               // join 位置：当前 card 与前一个 card 之间的边界点
               tr.join(cardPos)
               applyEnState(tr, prevPos, merged, new Date().toISOString())
+              tr.setNodeAttribute(prevPos, 'enFormat', format)
             } else {
               tr.join(cardPos)
             }

@@ -1498,3 +1498,20 @@ button.shelf-add-book, button.box-tile-add { border: 0; padding: 0; background: 
 .save-status-error { background: #fff1dc; color: #713d14; padding: 10px 16px; }
 .save-status button { border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; padding: 3px 8px; cursor: pointer; }
 .save-status-detail { max-width: 30em; overflow-wrap: anywhere; }
+
+/* Independent English formatting. The toolbar appears while editing the card. */
+.en-format-toolbar { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.en-editor:not(:focus-within) .en-format-toolbar { display: none; }
+.en-format-toolbar button { font: 12px/1.5 system-ui; padding: 3px 6px; border: 1px solid #d9d3c8; border-radius: 4px; background: #faf8f2; color: #574e40; cursor: pointer; }
+.en-format-toolbar button:hover, .en-format-toolbar button:focus-visible { background: #eee5d5; }
+.card-en-p h1, .card-en-p h2, .card-en-p h3 { margin: .4em 0; line-height: 1.5; text-indent: 0; font-weight: 600; }
+.card-en-p h1 { font-size: 1.4em; }
+.card-en-p h2 { font-size: 1.2em; }
+.card-en-p h3 { font-size: 1.08em; }
+.card-en-p ul { padding-left: 1.4em; margin: 0; }
+.card-en-p li { text-indent: 0; line-height: 1.8; }
+.card-en-p blockquote { margin: .3em 0; padding-left: 1em; border-left: 2px solid #ddd9cf; color: #5c5649; }
+.card-en-p pre { white-space: pre-wrap; font-family: inherit; font-size: .9em; color: #6b665c; margin: 0; }
+.card-en-p p[data-style='body'] { font-size: 1em; font-weight: 400; text-indent: 2em; padding-left: 0; border: 0; color: inherit; }
+.ts-underline { text-decoration: underline; }
+.ts-strike.ts-underline { text-decoration: line-through underline; }

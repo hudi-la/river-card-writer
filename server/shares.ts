@@ -1,3 +1,4 @@
+import { validEnFormat } from '../src/editor/enFormat'
 import { renderArticle, type ArticleBook } from '../supabase/functions/_shared/article'
 type Statement = { bind: (...values: unknown[]) => Statement; first: <T = any>() => Promise<T | null>; all: <T = any>() => Promise<{ results: T[] }>; run: () => Promise<unknown> }
 type Env = { RIVER_SHARES?: { prepare: (sql: string) => Statement }; RIVER_SUPABASE_URL?: string; RIVER_SUPABASE_PUBLISHABLE_KEY?: string }
@@ -76,7 +77,7 @@ export async function handleShares(req: Request, env: Env, readerAssets = ''): P
   const createdAt = new Date().toISOString()
   const { text, warnings } = renderArticle(book)
   // Publish only正文 and presentation fields; card notes and editor metadata stay private.
-  const doc = { type: 'doc', content: book.doc.content.map((card: any) => ({ type: 'card', attrs: { en: card.attrs?.en }, content: card.content.map((p: any) => ({ type: 'paragraph', attrs: { style: p.attrs?.style }, content: (p.content ?? []).map((n: any) => n.type === 'hardBreak' ? { type: 'hardBreak' } : { type: 'text', text: n.text, marks: (Array.isArray(n.marks) ? n.marks : []).filter((m: any) => ['em', 'emphasis', 'refer', 'strike', 'bold', 'italic'].includes(m.type)).map((m: any) => ({ type: m.type })) }) })) })) }
+  const doc = { type: 'doc', content: book.doc.content.map((card: any) => ({ type: 'card', attrs: { en: card.attrs?.en, enFormat: validEnFormat(card.attrs?.enFormat, card.attrs?.en) }, content: card.content.map((p: any) => ({ type: 'paragraph', attrs: { style: p.attrs?.style }, content: (p.content ?? []).map((n: any) => n.type === 'hardBreak' ? { type: 'hardBreak' } : { type: 'text', text: n.text, marks: (Array.isArray(n.marks) ? n.marks : []).filter((m: any) => ['em', 'emphasis', 'refer', 'strike', 'bold', 'italic'].includes(m.type)).map((m: any) => ({ type: m.type })) }) })) })) }
   const cover = book.cover?.colors?.length === 3 && book.cover.colors.every((c: any) => typeof c === 'string' && /^#[a-fA-F0-9]{6}$/.test(c)) ? { colors: book.cover.colors, angle: typeof book.cover.angle === 'number' ? book.cover.angle : 135, texture: book.cover.texture !== false } : undefined
   const snapshot = JSON.stringify({ layout: book.layout === 'paper' ? 'paper' : 'book', book: { id: book.id, title: book.title, subtitle: book.subtitle, author: book.author, cover, doc } })
   await db.prepare('INSERT INTO shares (id, owner, book_id, title, body, created_at, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(id, user.id, book.id, book.title, text, createdAt, snapshot).run()

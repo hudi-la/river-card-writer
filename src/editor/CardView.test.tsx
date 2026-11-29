@@ -322,3 +322,28 @@ describe('CardView 的英文栏', () => {
   })
 
 })
+
+it('英文格式单独保存，重载保留；中文与确认不被修改', async () => {
+ let ed: Editor | undefined
+ const { container } = render(<EnHarness en={['One.']} enSrc="keep-stamp" onReady={e => { ed = e }} />)
+ await new Promise(r => setTimeout(r,0))
+ const before = ed!.getJSON().content![0].content
+ const field = container.querySelector('.card-en-p') as HTMLElement
+ field.innerHTML = '<h2><b>One.</b></h2>'
+ fireEvent.blur(field)
+ await new Promise(r => setTimeout(r,0))
+ const saved = ed!.getJSON().content![0]
+ expect(saved.content).toEqual(before)
+ expect(saved.attrs!.en).toEqual(['One.'])
+ expect(saved.attrs!.enSrc).toBe('keep-stamp')
+ expect(saved.attrs!.enFormat).toEqual([{style:'h1',runs:[{text:'One.',em:true}]}])
+ expect(container.querySelector('.card-en-p h2 strong')?.textContent).toBe('One.')
+})
+it('只是打开旧英文再离开，不会重写旧内容或新增格式', async () => {
+ let ed: Editor | undefined
+ const { container } = render(<EnHarness en={['One.']} enSrc="keep-stamp" onReady={e => { ed = e }} />)
+ await new Promise(r => setTimeout(r,0))
+ const before = ed!.getJSON()
+ fireEvent.blur(container.querySelector('.card-en-p')!)
+ expect(ed!.getJSON()).toEqual(before)
+})

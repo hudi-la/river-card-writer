@@ -88,3 +88,18 @@ it('old links retain their original full text and get the shared book reader', a
  expect(html).toContain('English')
  expect(html).toContain('"layout":"book"')
 })
+it('shares independent English styles safely while retaining exact plain text', async () => {
+ const book = structuredClone(sample) as any
+ book.doc.content[0].attrs.enFormat = [
+  {style:'h1',secret:'PRIVATE',runs:[{text:'English one',em:true}]},
+  {style:'body',runs:[{text:'English two',refer:true,underline:true}]},
+ ]
+ const {id} = await (await handleShares(req('/api/shares','POST','a',book),env))!.json()
+ const html = await (await handleShares(req(`/s/${id}`,'GET',''),env))!.text()
+ const saved = JSON.parse(html.match(/<script id="river-share-data" type="application\/json">(.*?)<\/script>/s)![1])
+ expect(saved.book.doc.content[0].attrs.enFormat[0]).toEqual({style:'h1',runs:[{text:'English one',em:true}]})
+ expect(html).not.toContain('PRIVATE')
+ const text = await (await handleShares(req(`/s/${id}/text`,'GET',''),env))!.text()
+ expect(text).toContain('English one')
+ expect(text).toContain('English two')
+})

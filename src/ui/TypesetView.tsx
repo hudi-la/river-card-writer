@@ -1,3 +1,4 @@
+import { validEnFormat } from '../editor/enFormat'
 import { useMemo, useRef, useState, useLayoutEffect, Fragment } from 'react'
 import { useBookStore, type Book } from '../state/bookStore'
 import { useAuthStore } from '../state/authStore'
@@ -45,7 +46,7 @@ const BLOCK_STYLES: ReadonlySet<string> = new Set(['bullet', 'quote', 'note'])
 
 // 一段里的一截文字加上它带的行内标记。段落的 text 是所有 run 拼起来的纯文本——
 // 分页按字数算，所以 text 与 runs 必须始终一致。
-export type Run = { text: string; em?: true; refer?: true; strike?: true }
+export type Run = { text: string; em?: true; refer?: true; strike?: true; underline?: true }
 
 // 排进某一页的一片内容（正文可能是被拆开的一截）。
 type PageItem = { cls: string; runs: Run[]; en?: true }
@@ -114,10 +115,11 @@ export function buildItems(doc: any, lang: ReadLang = 'zh'): Item[] {
     const paras = card?.content || []
     const rawEn = card?.attrs?.en
     const en = Array.isArray(rawEn) ? rawEn.flatMap((x: unknown) => typeof x === 'string' ? x.split('\n') : ['']) : []
+    const format = validEnFormat(card?.attrs?.enFormat, rawEn)
     if (lang === 'both' && en.length === paras.length) {
       paras.forEach((p: any, pi: number) => {
         push(paraStyle(p), paraRuns(p), pi === 0 && ci > 0, {})
-        if (en[pi]?.trim()) push(paraStyle(p), [{ text: en[pi] }], false, { en: true, echo: true })
+        if (en[pi]?.trim()) push(format?.[pi]?.style ?? paraStyle(p), format?.[pi]?.runs ?? [{ text: en[pi] }], false, { en: true, ...(format && format[pi].style !== paraStyle(p) ? {} : { echo: true as const }) })
       })
       return
     }
@@ -128,7 +130,7 @@ export function buildItems(doc: any, lang: ReadLang = 'zh'): Item[] {
     if (lang !== 'zh' && en.length) {
       const aligned = en.length === paras.length
       en.forEach((t, i) =>
-        push(aligned ? paraStyle(paras[i]) : 'body', [{ text: t }], i === 0 && ci > 0 && !showZh, showZh ? { en: true, echo: true } : { en: true }),
+        push(format?.[i]?.style ?? (aligned ? paraStyle(paras[i]) : 'body'), format?.[i]?.runs ?? [{ text: t }], i === 0 && ci > 0 && !showZh, showZh ? { en: true, echo: true } : { en: true }),
       )
     }
   })
@@ -157,7 +159,7 @@ function langOf(cls: string): string {
 
 // run 上的标记 → class。量高和渲染共用这一条规则，所以量出来的就是排出来的。
 function runClass(run: Run): string {
-  return [run.em ? 'ts-em' : '', run.refer ? 'ts-refer' : '', run.strike ? 'ts-strike' : '']
+  return [run.em ? 'ts-em' : '', run.refer ? 'ts-refer' : '', run.strike ? 'ts-strike' : '', run.underline ? 'ts-underline' : '']
     .filter(Boolean)
     .join(' ')
 }
