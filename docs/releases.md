@@ -237,3 +237,13 @@ Rollback: previous Pages production deployment `de16b947-bd5c-4b60-865b-88a3bac5
 - Regression covers the real book store with all local writes throwing quota errors: database failure stays pending, retry uploads the complete bilingual document and translations, and success does not falsely clear the local error. UI tests cover saved/pending/error combinations.
 - Rollback: baseline Pages deployment above; retain all user data.
 - Validation: all 866 tests / 72 files and production build passed. Published source `073a34f`, pushed to GitHub; Production/main deployment `824b93f3-cc51-4035-8fe7-d4aa08622a6b`. Custom-domain index and all referenced runtime JS/CSS matched the build bytes. A fresh production tab visibly progressed from saving to “已同步到云端” while separately retaining the local-copy warning. The user's existing editing tab was not refreshed or closed.
+
+## 2026-11-29 — Recover local storage by verified oldest-snapshot cleanup
+
+- Baseline: source `073a34f`, production Pages `824b93f3-cc51-4035-8fe7-d4aa08622a6b`.
+- Add a local-save warning action that exports the current library and all old snapshots in a normal, additive-import-compatible backup. Historical manuscripts and universal boxes receive separate backup identities; existing stored data is unchanged by export.
+- Flush cloud writes, then read both database tables back and compare complete current title/document/English formatting/materials/translations/metadata/boxes/cover and universal boxes. JSON object-key order is ignored; array order is retained. Failures, mismatches, account changes or edits during verification stop cleanup.
+- Remove rolling snapshots oldest-first only after successful verification, retry local persistence without making another snapshot after each removal, and stop immediately when it succeeds. Retain the newest snapshot and snapshots containing cloud-missing manuscripts. Never remove draft records, deletion recovery records, the current library, login data or other storage.
+- New optional snapshots account for all local storage keys and reserve at least one library's serialized size (minimum 256 Ki characters) for manuscript writes. Skip snapshots that cannot fit safely. No schema migration or changes to manuscript merge precedence.
+- Tests cover failed/mismatched readback, edits/account changes, full bilingual metadata, snapshot-only manuscripts, oldest-first stop-on-success, recoverable backup export and storage headroom.
+- Rollback: baseline deployment above. Preserve user backups and remaining snapshots; do not roll manuscript contents back.

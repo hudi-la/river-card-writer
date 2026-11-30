@@ -76,6 +76,17 @@ export function pushSnapshot(library: Library, now: number = Date.now()): void {
       kept = kept.slice(1)
     }
 
+    // Reserve room for the next full library/draft write, not just snapshots.
+    // If space is tight, skip this optional snapshot rather than filling storage.
+    let otherChars = 0
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)!
+      if (key !== SNAPSHOTS_KEY) otherChars += key.length + (localStorage.getItem(key)?.length ?? 0)
+    }
+    const reserve = Math.max(JSON.stringify(library).length, 256 * 1024)
+    const budget = Math.min(MAX_TOTAL_BYTES, 2.5 * 1024 * 1024 - otherChars - reserve)
+    while (kept.length > 1 && JSON.stringify(kept).length > budget) kept = kept.slice(1)
+    if (JSON.stringify(kept).length > budget) return
     writeAll(kept)
   } catch {
     // 绝不向外抛出。

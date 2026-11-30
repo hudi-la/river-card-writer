@@ -103,6 +103,7 @@ type BookState = {
   setBookAuthor: (id: string, author: string) => void
   // 供 sync 模块使用：整体替换 library 并落盘（首登下载/上传回填 uuid 时用），
   // 绕开各 action 自己的局部更新逻辑，最小侵入地把云同步挂进 store。
+  retryLocalSave: () => boolean
   setLibrary: (library: Library) => void
   // 备份导入：只增不减地把 books 并进当前 library 并持久化（合并逻辑见 backup.ts）。
   importBooks: (books: Book[]) => void
@@ -629,7 +630,7 @@ export function load(): Library {
 let prevPersistedLibrary: Library | null = null
 let lastSnapshotTs: number | null = null
 
-function persist(library: Library) {
+function persist(library: Library, snapshot = true) {
   let saved = false
   try {
     persistDrafts(library, prevPersistedLibrary)
@@ -639,6 +640,11 @@ function persist(library: Library) {
   } catch (e) {
     reportLocalSave(e)
     console.warn('persist failed', e)
+  }
+
+  if (!snapshot) {
+    if (saved) prevPersistedLibrary = library
+    return saved
   }
 
   // 快照这一步绝不能抛出、也绝不能影响到上面这次真正的落盘——已经在 try 之外
@@ -805,6 +811,12 @@ export const useBookStore = create<BookState>((set, get) => {
     // （比如 cw_books 首登下载/上传回填）。缺失/不合法时兜底沿用当前内存里的
     // universalBoxes，而不是丢掉它——通用盒子是本地专属字段，cw_books 同步暂不覆盖它
     // （cw_universal 同步走的是 setLibrary 之外的合并路径，见 sync.ts）。
+    retryLocalSave: () => {
+      const library = { ...get().library, books: [...get().library.books] }
+      const saved = persist(library, false)
+      set({ library })
+      return !!saved
+    },
     setLibrary: (library) => {
       const incoming = (library as any).universalBoxes
       const merged = { ...library, books: library.books.map(repairBookCardIds), universalBoxes: isValidBoxArray(incoming) ? incoming : get().library.universalBoxes }

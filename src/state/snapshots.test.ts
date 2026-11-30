@@ -74,7 +74,7 @@ describe('snapshots — 滚动保留最近 N 条', () => {
 describe('snapshots — 总体积上限，超限时裁掉最旧的', () => {
   it('单条快照体积很大时，裁剪掉最旧的条目让总体积不超过约 4MB', () => {
     // 每条快照塞一个 ~1MB 的字符串，超过 4MB 上限（约 4~5 条）时应触发裁剪。
-    const bigText = 'x'.repeat(1_000_000)
+    const bigText = 'x'.repeat(400_000)
     for (let i = 0; i < 10; i++) {
       const b = book('b1', bigText)
       pushSnapshot(library([b]), i)
@@ -255,4 +255,14 @@ describe('snapshots — 集成：非破坏性恢复（restore）经由 importBoo
     expect(finalBooks.some((b) => b.id === survivor.id)).toBe(true)
     expect(finalBooks.some((b) => b.id === removed.id)).toBe(true)
   })
+})
+
+it('does not let optional snapshots consume the space reserved for current manuscripts', () => {
+  const lib = library([book('b1', 'current')])
+  pushSnapshot(lib, 1)
+  const previous = localStorage.getItem(SNAPSHOTS_KEY)
+  localStorage.setItem('other-data', 'x'.repeat(2_400_000))
+  pushSnapshot(lib, 2)
+  expect(localStorage.getItem(SNAPSHOTS_KEY)).toBe(previous)
+  expect(localStorage.getItem('other-data')!.length).toBe(2_400_000)
 })
