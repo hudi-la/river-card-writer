@@ -916,3 +916,30 @@ it('uploads repaired cloud card IDs with existing hints and English preserved', 
   expect(row.data.translations[cards[1].attrs.cardId]).toEqual(['Original model translation'])
  } finally {stop()}
 })
+
+it('uploads complete manuscripts despite local quota failure, and only acknowledges successful database writes', async () => {
+  const { useBookStore } = await import('./bookStore')
+  const { useSaveStatus } = await import('./saveStatus')
+  localStorage.clear()
+  useBookStore.getState().__resetForTest()
+  const { client, upsertMock } = makeMockClient()
+  const stop = startSync(useBookStore, client, 'owner-1')
+  await flushToCloud(client, 'owner-1', useBookStore.getState().library)
+  const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('quota', 'QuotaExceededError') })
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    const b = useBookStore.getState().addBook('quota manuscript')
+    const complete = { ...b, doc: { type: 'doc', content: [{ type: 'card', attrs: { cardId: 'quota-card', en: ['English text'] }, content: [{ type: 'paragraph', content: [{ type: 'text', text: '保留正文' }] }] }] }, translations: { 'quota-card': ['model translation'] } }
+    useBookStore.getState().setLibrary({ ...useBookStore.getState().library, books: [complete] })
+    expect(useSaveStatus.getState().localError).toBeTruthy()
+    upsertMock.mockResolvedValueOnce({ error: { message: 'offline' } })
+    expect((await flushToCloud(client, 'owner-1', useBookStore.getState().library)).ok).toBe(false)
+    expect(useSaveStatus.getState().cloud).toBe('error')
+    expect((await flushToCloud(client, 'owner-1', useBookStore.getState().library)).ok).toBe(true)
+    expect(useSaveStatus.getState().cloud).toBe('saved')
+    const uploaded = upsertMock.mock.calls.at(-1)![0].find((r: CwBookRow) => r.id === b.id)
+    expect(rowToBook(uploaded).doc).toEqual(complete.doc)
+    expect(rowToBook(uploaded).translations).toEqual(complete.translations)
+    expect(useSaveStatus.getState().localError).toBeTruthy()
+  } finally { stop(); write.mockRestore(); warn.mockRestore(); localStorage.clear(); useBookStore.getState().__resetForTest(); useSaveStatus.setState({ localError: '' }) }
+})

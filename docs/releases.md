@@ -227,3 +227,12 @@ Rollback: previous Pages production deployment `de16b947-bd5c-4b60-865b-88a3bac5
 - Validation: 863 tests across 72 files passed; production build passed; no diagnostics in changed runtime modules/new tests (pre-existing repository test typing errors remain).
 - Published source `5ff273258c6b3ce5f94826c8048100b7559ef37e`, pushed and remote-verified on `codex/river-reprep-20261127`. Production Pages deployment `81075fe2-e43d-471c-82ec-04d871a8519b` (https://81075fe2.card-writer.pages.dev).
 - Verified custom-domain index/share HTML and all referenced JS/CSS: HTTP 200 and exact local build-byte equality. Deployment listing confirms Production/main source `5ff2732`. This documentation follow-up does not change deployed runtime code.
+
+## 2026-11-29 — Show cloud save success independently of local quota errors
+
+- Baseline custom-domain assets match source `5ff2732` / Pages `81075fe2-e43d-471c-82ec-04d871a8519b`.
+- Observed a real draft `QuotaExceededError`. The existing database sync continues independently; the current manuscript's manual save returned the cloud-success toast. The old banner masked that success with the local error.
+- Show database status and local-copy status separately. After database acknowledgement, explain that the current manuscript is saved in the cloud while its local copy is unavailable. Pending/error states retain keep-open/export guidance. Label the existing database retry accurately and hide it after successful cloud save.
+- No storage deletion, migration, manuscript edits, or database schema change. Preserve current drafts, translations, materials and snapshots. A full library JSON backup was downloaded privately, not committed.
+- Regression covers the real book store with all local writes throwing quota errors: database failure stays pending, retry uploads the complete bilingual document and translations, and success does not falsely clear the local error. UI tests cover saved/pending/error combinations.
+- Rollback: baseline Pages deployment above; retain all user data.
