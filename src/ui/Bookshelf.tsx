@@ -1,3 +1,4 @@
+import { ArchiveCopy } from './ArchiveCopy'
 import { RecoverManuscripts } from './RecoverManuscripts'
 import { ArticleShare } from './ArticleShare'
 import { ArticleExport } from './ArticleExport'
@@ -121,6 +122,7 @@ function BookCard({ book }: { book: Book }) {
             >
               <Download size={14} strokeWidth={1.75} aria-hidden="true" /> 导出备份
             </button>
+            <ArchiveCopy book={book} />
             <ArticleShare book={book} menu />
             <ArticleExport book={book} menu />
             <button
@@ -458,12 +460,26 @@ export function Bookshelf() {
         <h2 className="shelf-section-title">正在写的书</h2>
         <div className="shelf-grid">
           <ShelfAddBookTile />
-          {books.map((book) => (
+          {books.filter(book => !book.archivedInto).map((book) => (
             <BookCard key={book.id} book={book} />
           ))}
         </div>
         {books.length === 0 && <p className="shelf-hint">书柜还是空的，点上面「＋ 新书」开始写第一本</p>}
       </section>
+
+      {books.some(b => b.archivedInto) && <details className="shelf-section">
+        <summary>已归档副本（{books.filter(b => b.archivedInto).length}）</summary>
+        <p>完整内容仍保留，也可在对应主稿的版本历史中查看。</p>
+        {books.filter(b => b.archivedInto).map(book => <div key={book.id}>
+          <span>{book.title}</span>{' '}
+          <button onClick={() => useBookStore.getState().openBook(book.archivedInto!)}>打开主稿</button>{' '}
+          <button onClick={() => downloadTextFile(`River-归档-${sanitizeFilename(book.title)}.json`, exportBook(book))}>导出归档备份</button>{' '}
+          <button onClick={() => {
+            const state = useBookStore.getState()
+            state.setLibrary({ ...state.library, books: state.library.books.map(b => b.id === book.id ? { ...b, archivedInto: undefined, updatedAt: new Date().toISOString() } : b) })
+          }}>恢复到书柜</button>
+        </div>)}
+      </details>}
 
       {/* 栏目二：通用盒子。标题后跟一个安静的 ⓘ，悬停/聚焦才提示"可在每本书中访问"。 */}
       <section className="shelf-section">

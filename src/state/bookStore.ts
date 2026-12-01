@@ -1,5 +1,6 @@
+import { resetConflictHistoryForTest } from './conflictHistory'
 import { repairBookCardIds, copyCardAssociations, type CardRekey } from './cardIdentity'
-import { persistDrafts, recoverDrafts, reportLocalSave } from './localDrafts'
+import { persistDrafts, recoverDrafts, reportLocalSave, resetLocalDraftTracking } from './localDrafts'
 import { create } from 'zustand'
 import { nanoid } from 'nanoid'
 import { mergeImported, mergeUniversalCards } from './backup'
@@ -53,7 +54,7 @@ export function isValidCover(raw: any): raw is Cover {
 // 好词被集体冤枉、徽章沦为纯噪音（spec §11.1 说的那个负资产）。
 // 一个词的历史语料频率不会变，所以这份记录永不过期，也能用来预热查证器。
 // 两个都是可选字段，老书读出来是 undefined、行为零变化，跟 cover/subtitle 同一个路子。
-export type Book = { id: string; title: string; doc: any; boxes: Box[]; updatedAt?: string; cover?: Cover; subtitle?: string; author?: string; hints?: Record<string, PrepResult>; aiPolicy?: AiPolicy; verified?: Record<string, Tier>; used?: Record<string, number>; settled?: Record<string, string>; translations?: Record<string, string[]> }
+export type Book = { archivedInto?: string; id: string; title: string; doc: any; boxes: Box[]; updatedAt?: string; cover?: Cover; subtitle?: string; author?: string; hints?: Record<string, PrepResult>; aiPolicy?: AiPolicy; verified?: Record<string, Tier>; used?: Record<string, number>; settled?: Record<string, string>; translations?: Record<string, string[]> }
 export type Library = { books: Book[]; activeBookId: string | null; universalBoxes: Box[] }
 
 // 库级通用盒子：不属于任何一本书，跨所有书共享同一份实例。Phase 14 起支持
@@ -751,7 +752,11 @@ export const useBookStore = create<BookState>((set, get) => {
       set({ library })
       return book
     },
-    openBook: (id) => set({ library: { ...get().library, activeBookId: id }, shell: 'book', viewKind: 'doc', activeBoxId: null, carried: null }),
+    openBook: (id) => {
+      const parent = get().library.books.find(b => b.id === id)?.archivedInto
+      const target = parent && get().library.books.some(b => b.id === parent) ? parent : id
+      set({ library: { ...get().library, activeBookId: target }, shell: 'book', viewKind: 'doc', activeBoxId: null, carried: null })
+    },
     goToShelf: () => set({ shell: 'shelf' }),
     openUniversalBox: () => set({ shell: 'universal' }),
     renameBook: (id, title) => {
@@ -820,6 +825,8 @@ export const useBookStore = create<BookState>((set, get) => {
     setLibrary: (library) => {
       const incoming = (library as any).universalBoxes
       const merged = { ...library, books: library.books.map(repairBookCardIds), universalBoxes: isValidBoxArray(incoming) ? incoming : get().library.universalBoxes }
+      const target = merged.books.find(b => b.id === merged.activeBookId)?.archivedInto
+      if (target && merged.books.some(b => b.id === target)) merged.activeBookId = target
       persist(merged)
       set({ library: merged })
     },
@@ -1103,6 +1110,7 @@ export const useBookStore = create<BookState>((set, get) => {
     },
     dropCarried: () => set({ carried: null }),
     __resetForTest: () => {
+      resetLocalDraftTracking(); resetConflictHistoryForTest()
       const book = freshBook()
       const library: Library = { books: [book], activeBookId: null, universalBoxes: defaultUniversalBoxes() }
       // 测试之间互相隔离：不让上一个测试遗留的"上一次 library / 上一次快照时间"

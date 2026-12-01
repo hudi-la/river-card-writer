@@ -943,3 +943,27 @@ it('uploads complete manuscripts despite local quota failure, and only acknowled
     expect(useSaveStatus.getState().localError).toBeTruthy()
   } finally { stop(); write.mockRestore(); warn.mockRestore(); localStorage.clear(); useBookStore.getState().__resetForTest(); useSaveStatus.setState({ localError: '' }) }
 })
+
+it('archives a conflict before uploading current changes and retains it if history fails', async () => {
+  const { useBookStore } = await import('./bookStore')
+  const { retainConflictHistory, pendingConflictHistory } = await import('./conflictHistory')
+  localStorage.clear(); useBookStore.getState().__resetForTest()
+  const b = useBookStore.getState().addBook('current')
+  const { client, upsertMock } = makeMockClient()
+  const archive = vi.fn().mockRejectedValueOnce(new Error('history offline')).mockResolvedValue({})
+  retainConflictHistory({ ...b, title: 'other version' })
+  const stop = startSync(useBookStore, client, 'owner-1', { saveConflict: archive })
+  try {
+    expect((await flushToCloud(client, 'owner-1', useBookStore.getState().library)).ok).toBe(false)
+    expect(upsertMock).not.toHaveBeenCalled()
+    expect(pendingConflictHistory()).toHaveLength(1)
+    expect((await flushToCloud(client, 'owner-1', useBookStore.getState().library)).ok).toBe(true)
+    expect(pendingConflictHistory()).toHaveLength(0)
+    expect(upsertMock).toHaveBeenCalled()
+    expect(useBookStore.getState().library.books.some(book => book.title === 'other version')).toBe(false)
+  } finally { stop(); localStorage.clear(); useBookStore.getState().__resetForTest() }
+})
+it('round trips reversible archive metadata through cloud rows', () => {
+  const b = { ...makeBook('copy'), archivedInto: 'primary' }
+  expect(rowToBook(bookToRow(b, 'owner', 0)).archivedInto).toBe('primary')
+})

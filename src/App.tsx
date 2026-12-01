@@ -1,3 +1,4 @@
+import { useToastStore } from './state/toastStore'
 import { saveVersion } from './versions/client'
 import { SaveStatus } from './ui/SaveStatus'
 import { useEffect } from 'react'
@@ -26,6 +27,10 @@ export function App() {
   useEffect(() => {
     if (status !== 'signed-in' || !session?.user?.id) return
     const stop = startSync(useBookStore, supabase, session.user.id, {
+      saveConflict: async book => {
+        await saveVersion(book, 'safety', '待核对：另一窗口的修改', session.user.id)
+        useToastStore.getState().show({ text: `《${book.title}》的另一份修改已保留到版本历史，主稿仍在原位置。`, kind: 'info', durationMs: 10000 })
+      },
       safeguard: book => saveVersion(book, 'safety', '清空或删除前自动保留', session.user.id),
     })
     return stop

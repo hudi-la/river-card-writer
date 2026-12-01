@@ -1,3 +1,4 @@
+import { pendingConflictHistory, acknowledgeConflictHistory } from './conflictHistory'
 import { useSaveStatus } from './saveStatus'
 import type { Book, Box, Cover, Library } from './bookStore'
 import { UNIVERSAL_BOX_ID, isValidCover, isPristineStarter } from './bookStore'
@@ -11,7 +12,7 @@ export type CwBookRow = {
   id: string
   owner: string
   title: string
-  data: { doc: any; boxes: Book['boxes']; subtitle?: string; author?: string; hints?: Book['hints']; aiPolicy?: Book['aiPolicy']; verified?: Book['verified']; used?: Book['used']; settled?: Book['settled']; translations?: Book['translations'] }
+  data: { archivedInto?: string; doc: any; boxes: Book['boxes']; subtitle?: string; author?: string; hints?: Book['hints']; aiPolicy?: Book['aiPolicy']; verified?: Book['verified']; used?: Book['used']; settled?: Book['settled']; translations?: Book['translations'] }
   position: number
   updated_at: string
   cover?: Cover | null
@@ -19,6 +20,7 @@ export type CwBookRow = {
 
 export function rowToBook(row: CwBookRow): Book {
   return {
+    ...(typeof row.data.archivedInto === 'string' ? { archivedInto: row.data.archivedInto } : {}),
     id: row.id,
     title: row.title,
     doc: row.data.doc,
@@ -43,6 +45,7 @@ export function bookToRow(book: Book, ownerId: string, position: number): CwBook
     owner: ownerId,
     title: book.title,
     data: {
+      ...(book.archivedInto ? { archivedInto: book.archivedInto } : {}),
       doc: book.doc,
       boxes: book.boxes,
       ...(book.subtitle ? { subtitle: book.subtitle } : {}),
@@ -305,6 +308,7 @@ export type SyncableBookStore = {
 export type StartSyncOptions = {
   debounceMs?: number
   safeguard?: (book: Book) => Promise<unknown>
+  saveConflict?: (book: Book) => Promise<unknown>
 }
 
 const TABLE = 'cw_books'
@@ -378,7 +382,7 @@ export function startSync(
       pendingDeletes.add(book.id); pendingUpserts.delete(book.id)
     }
     if (library.universalBoxes !== prev.library.universalBoxes) pendingUniversal = library.universalBoxes
-    if (pendingUpserts.size || pendingDeletes.size || pendingUniversal) { report('saving'); schedule() }
+    if (pendingUpserts.size || pendingDeletes.size || pendingUniversal || pendingConflictHistory().some(([, b]) => currentIds.has(b.id))) { report('saving'); schedule() }
   })
   async function initialize() {
     // A failed read is NOT an empty cloud library. No uploads until both reads
@@ -418,6 +422,7 @@ export function startSync(
     if (!cloudBox || JSON.stringify(boxes) !== JSON.stringify(rowToUniversal(cloudBox))) pendingUniversal = boxes
     ready = true
   }
+  const conflicts = () => pendingConflictHistory().filter(([, b]) => store.getState().library.books.some(current => current.id === b.id))
   async function drain(): Promise<FlushResult> {
     try {
       report('saving')
@@ -425,9 +430,15 @@ export function startSync(
       if (stopped) return { ok: false, error: '同步已停止' }
       // One request at a time. A late acknowledgement may remove only the exact
       // queued version it sent, never edits made while that request was in flight.
-      while (!stopped && (pendingUpserts.size || pendingDeletes.size || pendingUniversal || safeguards.size)) {
+      while (!stopped && (pendingUpserts.size || pendingDeletes.size || pendingUniversal || safeguards.size || conflicts().length)) {
         // A destructive write cannot reach the cloud until its prior full book
         // is durably recoverable, independently of the ordinary five-minute history.
+        for (const [key, book] of conflicts()) {
+          if (!opts.saveConflict) throw new Error('有待保留的冲突版本，请使用支持版本历史的客户端重试。')
+          await opts.saveConflict(book)
+          if (stopped) return { ok: false, error: '同步已停止' }
+          acknowledgeConflictHistory(key)
+        }
         for (const [key, book] of [...safeguards]) {
           await opts.safeguard!(book)
           if (stopped) return { ok: false, error: '同步已停止' }
@@ -477,7 +488,7 @@ export function startSync(
   const onOnline = () => { void flush() }
   const onHidden = () => { if (document.visibilityState === 'hidden') void flush() }
   const onUnload = (event: BeforeUnloadEvent) => {
-    if (pendingUpserts.size || pendingDeletes.size || pendingUniversal || useSaveStatus.getState().localError) {
+    if (pendingUpserts.size || pendingDeletes.size || pendingUniversal || conflicts().length || useSaveStatus.getState().localError) {
       event.preventDefault(); event.returnValue = ''
     }
   }

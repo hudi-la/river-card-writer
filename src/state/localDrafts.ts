@@ -1,3 +1,4 @@
+import { contentKey, retainConflictHistory } from './conflictHistory'
 import type { Book, Library } from './bookStore'
 import { useSaveStatus } from './saveStatus'
 
@@ -6,6 +7,8 @@ import { useSaveStatus } from './saveStatus'
 // another tab's record. Removed books retain their complete content for recovery.
 export const DRAFT_PREFIX = 'card-writer:draft:'
 type Draft = { book: Book; deleted?: boolean }
+const writtenHere = new Map<string, string>()
+export function resetLocalDraftTracking() { writtenHere.clear() }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 function records(): Map<string, Draft> {
   const result = new Map<string, Draft>()
@@ -38,17 +41,19 @@ export function persistDrafts(library: Library, previous: Library | null) {
   const before = new Map(previous?.books.map(b => [b.id, b]) ?? [])
   const currentIds = new Set(library.books.map(b => b.id))
   const drafts = records()
-  const write = (value: Draft) => localStorage.setItem(DRAFT_PREFIX + value.book.id, JSON.stringify(value))
+  const write = (value: Draft) => {
+    localStorage.setItem(DRAFT_PREFIX + value.book.id, JSON.stringify(value))
+    writtenHere.set(value.book.id, contentKey(value.book))
+  }
   for (const book of library.books) {
     const base = before.get(book.id)
     if (same(base, book) && drafts.has(book.id)) continue
     const disk = drafts.get(book.id)
-    // Concurrent edits to the SAME manuscript: retain the other version as an
-    // independent visible copy rather than silently replacing it.
-    if (base && disk && !disk.deleted && !same(base, disk.book) && !same(book, disk.book)) {
-      const copy = { ...disk.book, id: crypto.randomUUID(), title: `${disk.book.title} · 另一窗口保留` }
-      write({ book: copy })
-      library.books = [...library.books, copy]
+    // JSONB key order, timestamp-only changes, and this tab's own partially
+    // successful writes are not independent edits. Genuine revisions go to history.
+    if (base && disk && !disk.deleted && contentKey(base) !== contentKey(disk.book)
+      && contentKey(book) !== contentKey(disk.book) && writtenHere.get(book.id) !== contentKey(disk.book)) {
+      retainConflictHistory(disk.book)
     }
     write({ book })
   }

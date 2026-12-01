@@ -1,3 +1,4 @@
+import { pendingConflictHistory } from './conflictHistory'
 import { beforeEach, expect, it } from 'vitest'
 import { useBookStore, load } from './bookStore'
 const key = 'card-writer:library'
@@ -19,14 +20,15 @@ it('per-book records recover a new draft even if an old application overwrites t
   localStorage.setItem(key, JSON.stringify(oldLibrary))
   expect(load().books.some(b => b.id === book.id)).toBe(true)
 })
-it('same-book conflicting edits preserve both versions as separate manuscripts', () => {
+it('same-book conflicting edits preserve the other revision in history without bookshelf copies', () => {
   const book = useBookStore.getState().addBook('original')
   const remote = { ...book, title: 'other window edit' }
   localStorage.setItem('card-writer:draft:' + book.id, JSON.stringify({ book: remote }))
   useBookStore.getState().renameBook(book.id, 'this window edit')
   const books = load().books
   expect(books.some(b => b.title === 'this window edit')).toBe(true)
-  expect(books.some(b => b.title === 'other window edit · 另一窗口保留')).toBe(true)
+  expect(books.some(b => b.title.includes('另一窗口保留'))).toBe(false)
+  expect(pendingConflictHistory().some(([, b]) => b.title === 'other window edit')).toBe(true)
 })
 it('explicit deletion is not undone by per-book recovery and retains a recoverable record', () => {
   const book = useBookStore.getState().addBook('deleted')
@@ -57,4 +59,30 @@ it('a failed local write is retried on the next save instead of becoming the ack
   useBookStore.getState().addBook('next save')
   const record = JSON.parse(localStorage.getItem('card-writer:draft:' + book.id)!)
   expect(record.book.title).toBe('unsaved edit')
+})
+
+it('partial writes followed by retries do not mistake this tab for another writer', async () => {
+  const { vi } = await import('vitest')
+  const b = useBookStore.getState().addBook('base')
+  const set = Storage.prototype.setItem
+  const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+    if (key === 'card-writer:library') throw new DOMException('quota', 'QuotaExceededError')
+    return set.call(this, key, value)
+  })
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    useBookStore.getState().renameBook(b.id, 'first edit')
+    useBookStore.getState().renameBook(b.id, 'second edit')
+    useBookStore.getState().retryLocalSave()
+    expect(pendingConflictHistory()).toHaveLength(0)
+    expect(useBookStore.getState().library.books.filter(book => book.title.includes('窗口'))).toHaveLength(0)
+  } finally { spy.mockRestore(); warn.mockRestore() }
+  expect(useBookStore.getState().retryLocalSave()).toBe(true)
+  expect(load().books.find(book => book.id === b.id)?.title).toBe('second edit')
+})
+it('timestamp-only or reordered JSON differences do not create conflicts', () => {
+  const b = useBookStore.getState().addBook('same content')
+  localStorage.setItem('card-writer:draft:' + b.id, JSON.stringify({ book: { ...b, updatedAt: '2030-01-01' } }))
+  useBookStore.getState().renameBook(b.id, 'real edit')
+  expect(pendingConflictHistory()).toHaveLength(0)
 })
