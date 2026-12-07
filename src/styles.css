@@ -1517,8 +1517,9 @@ button.shelf-add-book, button.box-tile-add { border: 0; padding: 0; background: 
 
 /* Menus live outside clipped covers; all actions remain reachable on short screens. */
 .book-menu--floating { z-index: 1100; overflow-y: auto; overscroll-behavior: contain; }
-.cover-pattern { position: absolute; inset: 0; display: grid; overflow: hidden; pointer-events: none; align-items: center; text-align: center; }
-.cover-pattern span { transform: rotate(-15deg); }
+.cover-pattern { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.cover-pattern-plane { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: rotate(-25deg); transform-origin: 0 0; }
+.cover-pattern-plane span { position: absolute; display: grid; place-items: center; line-height: 1; transform: translate(-50%, -50%); }
 .cover-editor-preview { position: relative; overflow: hidden; }
 .cover-emoji-options { display: flex; flex-wrap: wrap; gap: 8px; }
 .cover-emoji-options button { padding: 8px; }
@@ -1530,3 +1531,16 @@ button.shelf-add-book, button.box-tile-add { border: 0; padding: 0; background: 
 .language-pair { display:flex; gap:12px; flex-wrap:wrap; align-items:center; padding:12px 20px; font-size:13px; }
 .language-pair select { padding:6px; font:inherit; }
 .language-pair > span:last-child { color:var(--muted); }
+
+.modal-backdrop--emoji { z-index: 2020; }
+.modal-backdrop--emoji .modal-panel { width: min(620px, 94vw); }
+.emoji-search { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; }
+.emoji-categories { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 0; }
+.emoji-categories button, .emoji-more, .cover-emoji-select, .cover-pattern-clear { border: 1px solid var(--hair); border-radius: 7px; padding: 7px 10px; background: var(--paper); color: var(--ink); cursor: pointer; font: inherit; }
+.emoji-categories button[aria-pressed="true"] { background: #e5eee7; border-color: #779a83; }
+.emoji-catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 5px; }
+.emoji-catalog-grid button { aspect-ratio: 1; border: 1px solid transparent; border-radius: 8px; background: transparent; font-size: 28px; line-height: 1; cursor: pointer; }
+.emoji-catalog-grid button:hover, .emoji-catalog-grid button[aria-pressed="true"] { background: #e5eee7; border-color: #779a83; }
+.emoji-more { margin-top: 14px; width: 100%; }
+.cover-emoji-select { display: inline-flex; align-items: center; gap: 8px; }
+.cover-emoji-select span { font-size: 26px; }

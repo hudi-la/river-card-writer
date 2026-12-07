@@ -278,3 +278,11 @@ Rollback: previous Pages production deployment `de16b947-bd5c-4b60-865b-88a3bac5
 - Rollback: restore the baseline Pages deployment; preserve all manuscript content and additive metadata. No schema changes. Deployment ID and pushed source commit are recorded below after release.
 - Published source `69e93239146b2f2d57503682f42668402ed4420b`, pushed and remote-verified on GitHub branch `codex/river-usability-20261207`. Production/main Pages deployment `6456bdd5-207d-4e38-89be-11bcc27cb54c` (`https://6456bdd5.card-writer.pages.dev`).
 - Verified custom-domain index/share HTML and all four referenced JS/CSS assets: HTTP 200 and byte-for-byte equality with the build. Production browser shows the complete menu including delete outside the cover, five recoverable archived copies, and cloud-saved status. Existing editing tabs were not reloaded; only the already-saved bookshelf tab was refreshed.
+
+## 2026-12-07 — Centered diagonal emoji patterns and visual picker
+
+- Baseline: source `69e93239146b2f2d57503682f42668402ed4420b`, production Pages `6456bdd5-207d-4e38-89be-11bcc27cb54c`; live HTML matched the previous build before editing.
+- Cover patterns use a center-anchored lattice rotated -25 degrees. Size changes keep the central emoji fixed and expand spacing evenly in every direction; resize measurement extends the lattice beyond all cover corners.
+- Replace manual emoji input with a lazy-loaded visual catalog: common choices, nine categories, optional search and progressive browsing. Includes 3,655 Unicode emoji through Emoji 15.0, with source attribution and Unicode license. Existing cover metadata remains compatible; no manuscript or database migration.
+- Validation: 889 tests in 76 files passed with Node 25 / Vitest threads; production build and diff check passed. Browser verified category browsing, search and selection, and center position at 24, 48 and 96 pixel spacing (less than 0.004 pixel drift). The catalog is a separate 31.4 kB gzipped lazy chunk.
+- Rollback: baseline Pages deployment above; preserve existing cover metadata and user content.

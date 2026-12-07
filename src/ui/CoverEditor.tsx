@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+const EmojiCatalog = lazy(() => import('./emoji/EmojiCatalog'))
 import { useBookStore, type Book, type Cover } from '../state/bookStore'
 import { Modal } from './Modal'
 
@@ -59,12 +60,33 @@ export function autoCover(id: string): Cover {
 }
 
 export function CoverPattern({ cover }: { cover?: Cover }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [extent, setExtent] = useState(240)
+  const size = cover?.patternSize ?? 48
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => setExtent(Math.hypot(el.clientWidth, el.clientHeight) / 2)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [!!cover?.emoji])
   if (!cover?.emoji) return null
-  const size = cover.patternSize ?? 48
-  return <div className="cover-pattern" aria-hidden="true" style={{gridTemplateColumns: `repeat(auto-fill, minmax(${size}px, 1fr))`, gridAutoRows: size, fontSize: size * .55}}>{Array.from({length: 160}, (_, i) => <span key={i}>{cover.emoji}</span>)}</div>
+  // An origin at the exact center stays fixed when spacing or cover dimensions change.
+  // Extend the rotated lattice past every corner, then clip at the cover boundary.
+  const radius = Math.ceil(extent / size) + 1
+  const points = Array.from({length: radius * 2 + 1}, (_, i) => i - radius)
+  return <div ref={ref} className="cover-pattern" aria-hidden="true">
+    <div className="cover-pattern-plane" style={{fontSize: size * .55}}>
+      {points.flatMap(y => points.map(x => <span key={`${x}:${y}`} style={{left: x * size, top: y * size, width: size, height: size}}>{cover.emoji}</span>))}
+    </div>
+  </div>
 }
 
 export function CoverEditorModal({ book, open, onClose }: { book: Book; open: boolean; onClose: () => void }) {
+  const [pickerOpen, setPickerOpen] = useState(false)
   const setBookCover = useBookStore((s) => s.setBookCover)
   const clearBookCover = useBookStore((s) => s.clearBookCover)
   // 草稿状态：打开时以"这本书当前的封面"为起点，没有的话拿第一个预设当起点，
@@ -77,6 +99,7 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
   const [lastOpen, setLastOpen] = useState(open)
   if (open !== lastOpen) {
     setLastOpen(open)
+    setPickerOpen(false)
     if (open) setDraft(book.cover ?? autoCover(book.id))
   }
 
@@ -100,8 +123,14 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
     <Modal open={open} title={`封面 · ${book.title}`} onClose={onClose}>
       <div className="cover-editor">
         <div className="cover-editor-preview" style={{ backgroundImage: coverToCss(draft) }} data-texture={draft.texture !== false}><CoverPattern cover={draft} /></div>
-        <label>平铺图案 <input aria-label="封面 emoji" placeholder="例如 🌿、🌊、📚" maxLength={32} value={draft.emoji ?? ""} onChange={e => setDraft({...draft, emoji: e.target.value})} /></label>
-        <div className="cover-emoji-options">{["🌿", "🌊", "🌙", "📚", "🌸", "🦋", "🍋", "✨"].map(emoji => <button key={emoji} onClick={() => setDraft({...draft, emoji})}>{emoji}</button>)}<button onClick={() => setDraft({...draft, emoji: undefined})}>无图案</button></div>
+        <div className="cover-editor-row">
+          <span className="cover-editor-label">平铺图案</span>
+          <button type="button" className="cover-emoji-select" onClick={() => setPickerOpen(true)}><span aria-hidden="true">{draft.emoji || '☺'}</span> 选择 emoji</button>
+          <button type="button" className="cover-pattern-clear" onClick={() => setDraft({...draft, emoji: undefined})}>无图案</button>
+        </div>
+        <Modal open={pickerOpen} title="挑选 emoji" onClose={() => setPickerOpen(false)} className="modal-backdrop--emoji">
+          {pickerOpen && <Suspense fallback={<p>正在打开 emoji 列表…</p>}><EmojiCatalog selected={draft.emoji} onPick={emoji => { setDraft({...draft, emoji}); setPickerOpen(false) }} /></Suspense>}
+        </Modal>
         <label>图案大小 <input aria-label="图案大小" type="range" min="24" max="96" value={draft.patternSize ?? 48} onChange={e => setDraft({...draft, patternSize: Number(e.target.value)})} /></label>
 
         <div className="cover-editor-row">

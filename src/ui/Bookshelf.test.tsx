@@ -19,15 +19,15 @@ function normalizeGradient(css: string): string {
   return el.style.backgroundImage
 }
 
+const NativeURL = URL
 beforeEach(() => {
   localStorage.clear()
   useBookStore.getState().__resetForTest()
   // jsdom 没实现 URL.createObjectURL/revokeObjectURL，导出流程要用到，先垫一个假的。
-  vi.stubGlobal('URL', {
-    ...URL,
+  vi.stubGlobal('URL', Object.assign(NativeURL, {
     createObjectURL: vi.fn(() => 'blob:mock'),
     revokeObjectURL: vi.fn(),
-  })
+  }))
 })
 
 describe('Bookshelf', () => {
@@ -325,7 +325,8 @@ it('emoji 平铺可保存，换渐变预设保留图案', async () => {
   render(<Bookshelf />)
   await userEvent.click(screen.getByRole('button', {name: '《图案验收》的更多操作'}))
   await userEvent.click(screen.getByRole('button', {name: '自定义封面'}))
-  await userEvent.click(screen.getByRole('button', {name: '🌿'}))
+  await userEvent.click(screen.getByRole('button', {name: '选择 emoji'}))
+  await userEvent.click(await screen.findByRole('button', {name: '🌿 herb'}))
   await userEvent.click(screen.getByRole('button', {name: '薄荷'}))
   await userEvent.click(screen.getByRole('button', {name: '保存'}))
   expect(useBookStore.getState().library.books.find(b => b.id === book.id)?.cover?.emoji).toBe('🌿')

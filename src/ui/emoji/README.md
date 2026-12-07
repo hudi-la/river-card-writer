@@ -1,0 +1,1 @@
+Emoji catalog derived from https://unicode.org/Public/emoji/latest/emoji-test.txt (Unicode 18.0 data, 2026-04-30). Only fully-qualified entries introduced in Emoji 15.0 or earlier are included for established OS rendering support. © 2026 Unicode, Inc. Terms and license: https://www.unicode.org/terms_of_use.html .
