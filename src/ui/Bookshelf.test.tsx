@@ -311,3 +311,23 @@ describe('Bookshelf', () => {
    await userEvent.keyboard('{Enter}')
    expect(useBookStore.getState().activeBook()?.id).toBe(book.id)
  })
+
+it('封面菜单使用独立浮层，删除入口不受封面裁切', async () => {
+  useBookStore.getState().addBook('菜单验收')
+  render(<Bookshelf />)
+  await userEvent.click(screen.getByRole('button', {name: '《菜单验收》的更多操作'}))
+  const menu = screen.getByRole('button', {name:'删除'}).closest('.book-menu')!
+  expect(menu.parentElement).toBe(document.body)
+  expect((menu as HTMLElement).style.position).toBe('fixed')
+})
+it('emoji 平铺可保存，换渐变预设保留图案', async () => {
+  const book = useBookStore.getState().addBook('图案验收')
+  render(<Bookshelf />)
+  await userEvent.click(screen.getByRole('button', {name: '《图案验收》的更多操作'}))
+  await userEvent.click(screen.getByRole('button', {name: '自定义封面'}))
+  await userEvent.click(screen.getByRole('button', {name: '🌿'}))
+  await userEvent.click(screen.getByRole('button', {name: '薄荷'}))
+  await userEvent.click(screen.getByRole('button', {name: '保存'}))
+  expect(useBookStore.getState().library.books.find(b => b.id === book.id)?.cover?.emoji).toBe('🌿')
+  expect(document.querySelector('.book-cover .cover-pattern')).toBeTruthy()
+})

@@ -125,8 +125,8 @@ describe('LeftNav', () => {
     await userEvent.click(screen.getByText('新盒子'))
     const boxes = useBookStore.getState().activeBook()!.boxes
     expect(boxes.length).toBe(1)
-    expect(useBookStore.getState().viewKind).toBe('box')
-    expect(useBookStore.getState().activeBoxId).toBe(boxes[0].id)
+    expect(useBookStore.getState().viewKind).toBe('doc')
+    expect(screen.getByRole('dialog', {name: boxes[0].name})).toBeTruthy()
   })
 
   it('点某盒子后 viewKind 变为 box，且该盒子被记为 active（data-box-id 供拖放命中）', async () => {
@@ -135,8 +135,8 @@ describe('LeftNav', () => {
     const row = screen.getByText('素材盒')
     expect(row.closest('[data-box-id]')?.getAttribute('data-box-id')).toBe(box.id)
     await userEvent.click(row)
-    expect(useBookStore.getState().viewKind).toBe('box')
-    expect(useBookStore.getState().activeBoxId).toBe(box.id)
+    expect(useBookStore.getState().viewKind).toBe('doc')
+    expect(screen.getByRole('dialog', {name: '素材盒'})).toBeTruthy()
   })
 
   it('盒子组渲染出通用盒子项，点击后打开该盒子的悬浮大窗（Modal），而不是 openBox/viewKind', async () => {
@@ -180,25 +180,25 @@ describe('LeftNav', () => {
 })
 
 describe('LeftNav 盒子改名', () => {
-  it('双击本书盒子名进入编辑态，输入新名字回车后调用 renameBox(boxId, name)', async () => {
+  it('打开本书盒子在浮窗中改名，输入新名字回车后调用 renameBox(boxId, name)', async () => {
     const box = useBookStore.getState().addBox('旧盒名')!
     const renameSpy = vi.spyOn(useBookStore.getState(), 'renameBox')
     render(<LeftNav />)
     const nameEl = screen.getByText('旧盒名')
-    await userEvent.dblClick(nameEl)
-    const input = screen.getByDisplayValue('旧盒名') as HTMLInputElement
+    await userEvent.click(nameEl)
+    const input = screen.getByLabelText('盒子名称') as HTMLInputElement
     await userEvent.clear(input)
     await userEvent.type(input, '新盒名{Enter}')
     expect(renameSpy).toHaveBeenCalledWith(box.id, '新盒名')
     renameSpy.mockRestore()
   })
 
-  it('双击通用盒子名进入编辑态，输入新名字回车后调用 renameUniversalBox(id, name)', async () => {
+  it('打开通用盒子在浮窗中改名，输入新名字回车后调用 renameUniversalBox(id, name)', async () => {
     const renameSpy = vi.spyOn(useBookStore.getState(), 'renameUniversalBox')
     render(<LeftNav />)
     const nameEl = screen.getByText('通用盒子')
-    await userEvent.dblClick(nameEl)
-    const input = screen.getByDisplayValue('通用盒子') as HTMLInputElement
+    await userEvent.click(nameEl)
+    const input = screen.getByLabelText('盒子名称') as HTMLInputElement
     await userEvent.clear(input)
     await userEvent.type(input, '灵感{Enter}')
     expect(renameSpy).toHaveBeenCalledWith(UNIVERSAL_BOX_ID, '灵感')
@@ -210,22 +210,22 @@ describe('LeftNav 盒子改名', () => {
     render(<LeftNav />)
     const nameEl = screen.getByText('素材盒')
     await userEvent.click(nameEl)
-    expect(useBookStore.getState().viewKind).toBe('box')
-    expect(useBookStore.getState().activeBoxId).toBe(box.id)
-    expect(screen.queryByDisplayValue('素材盒')).toBeNull()
+    expect(useBookStore.getState().viewKind).toBe('doc')
+    expect(screen.getByRole('dialog', {name: '素材盒'})).toBeTruthy()
+    expect(screen.getByLabelText('盒子名称')).toBeTruthy()
   })
 
   it('改名为空白（trim 后为空）不调用 renameBox，直接退出编辑态', async () => {
     const box = useBookStore.getState().addBox('素材盒')!
     render(<LeftNav />)
     const nameEl = screen.getByText('素材盒')
-    await userEvent.dblClick(nameEl)
-    const input = screen.getByDisplayValue('素材盒') as HTMLInputElement
+    await userEvent.click(nameEl)
+    const input = screen.getByLabelText('盒子名称') as HTMLInputElement
     await userEvent.clear(input)
     await userEvent.type(input, '   {Enter}')
     // 盒名在 store 里没变——空白输入被忽略，没有调用改名
     expect(useBookStore.getState().activeBook()!.boxes.find((b) => b.id === box.id)?.name).toBe('素材盒')
-    expect(screen.getByText('素材盒')).toBeTruthy()
+    expect(screen.getByRole('dialog', {name: '素材盒'})).toBeTruthy()
   })
 })
 
@@ -279,8 +279,8 @@ describe('LeftNav 盒子内容展示', () => {
     const row = screen.getByText('素材盒').closest('[data-box-id]') as HTMLElement
     await userEvent.click(within(row).getByLabelText('折叠'))
     await userEvent.click(screen.getByText('素材盒'))
-    expect(useBookStore.getState().viewKind).toBe('box')
-    expect(useBookStore.getState().activeBoxId).toBe(box.id)
+    expect(useBookStore.getState().viewKind).toBe('doc')
+    expect(screen.getByRole('dialog', {name: '素材盒'})).toBeTruthy()
   })
 
   it('点某卡片的 ⤵ 调用 store.carry(boxId, cardId)', async () => {
@@ -332,42 +332,25 @@ describe('LeftNav 侧栏只留简略树 + 详细按钮开悬浮大窗（Phase 14
     expect(screen.queryByPlaceholderText('写点说明…')).toBeNull()
   })
 
-  it('点"详细"按钮打开悬浮大窗，里面是详细大纲（每条 note 文本框）', async () => {
+  it('保留侧栏拖动，移除排列按钮', () => {
     useBookStore.getState().updateDoc(docWithNote())
     render(<LeftNav />)
-    expect(screen.queryByText('详细大纲')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: '排列' }))
-    expect(screen.getByText('详细大纲')).toBeTruthy()
-    expect(screen.getAllByText('讲主角出发').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: '排列' })).toBeNull()
+    expect(screen.getByText('讲主角出发')).toBeTruthy()
+  })
+  it('作品内可创建通用盒子并在浮窗中改名', async () => {
+    render(<LeftNav />)
+    const before = useBookStore.getState().library.universalBoxes.length
+    await userEvent.click(screen.getByRole('button', {name: '新通用盒子'}))
+    expect(useBookStore.getState().library.universalBoxes).toHaveLength(before + 1)
+    const field = screen.getByLabelText('盒子名称')
+    await userEvent.clear(field)
+    await userEvent.type(field, '共享灵感{Enter}')
+    expect(useBookStore.getState().library.universalBoxes.at(-1)?.name).toBe('共享灵感')
+    await userEvent.click(screen.getByRole('button', {name: '关闭'}))
+    expect(useBookStore.getState().viewKind).toBe('doc')
   })
 
-  it('悬停目录及打开大窗均不显示说明编辑框', async () => {
-    useBookStore.getState().updateDoc(docWithNote())
-    render(<LeftNav />)
-    await userEvent.hover(screen.getByText('讲主角出发'))
-    expect(screen.queryByPlaceholderText('写点说明…')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: '排列' }))
-    expect(screen.queryByPlaceholderText('写点说明…')).toBeNull()
-    expect(setHeadingNote).not.toHaveBeenCalled()
-  })
-
-  it('按 Esc 关闭大窗', async () => {
-    useBookStore.getState().updateDoc(docWithNote())
-    render(<LeftNav />)
-    await userEvent.click(screen.getByRole('button', { name: '排列' }))
-    expect(screen.getByText('详细大纲')).toBeTruthy()
-    await userEvent.keyboard('{Escape}')
-    expect(screen.queryByText('详细大纲')).toBeNull()
-  })
-
-  it('点遮罩关闭大窗', async () => {
-    useBookStore.getState().updateDoc(docWithNote())
-    render(<LeftNav />)
-    await userEvent.click(screen.getByRole('button', { name: '排列' }))
-    const backdrop = document.querySelector('.modal-backdrop') as HTMLElement
-    await userEvent.click(backdrop)
-    expect(screen.queryByText('详细大纲')).toBeNull()
-  })
 })
 
 // Phase 12 Task 2：大纲从"只列标题"换成"树"——标题行下面挂着它管辖范围内的

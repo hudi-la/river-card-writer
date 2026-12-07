@@ -1,3 +1,4 @@
+import { LANGUAGES, languagePair } from '../prep/languages'
 import { useState } from 'react'
 import { Download } from 'lucide-react'
 import type { Book } from '../state/bookStore'
@@ -18,9 +19,9 @@ export function ArticleExport({ book, menu = false }: { book: Book; menu?: boole
     <Modal open={open} title="导出全文" onClose={() => setOpen(false)}>
       <div className="article-export">
         <label>语言 <select aria-label="导出语言" value={language} onChange={e => { setLanguage(e.target.value as Language); setMessage('') }}>
-          <option value="both">中英逐段对照</option><option value="zh">中文</option><option value="en">英文</option>
+          <option value="both">双语逐段对照</option><option value="zh">{LANGUAGES[languagePair(book.languages).source]}（原文）</option><option value="en">{LANGUAGES[languagePair(book.languages).target]}（译文）</option>
         </select></label>
-        <p>按正文顺序导出，包含折叠章节，不包含素材盒和备料。缺少英文的段落保留中文。</p>
+        <p>按正文顺序导出，包含折叠章节，不包含素材盒和备料。缺少译文的段落保留原文。</p>
         {result.warnings.map(w => <p role="status" key={w}>{w}</p>)}
         <textarea aria-label="全文预览" readOnly value={result.text} />
         <div className="article-export-actions">

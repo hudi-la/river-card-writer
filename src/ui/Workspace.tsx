@@ -1,3 +1,5 @@
+import { languagePair, LANGUAGES, type Language } from '../prep/languages'
+import { BookActions } from './BookActions'
 import { useAuthStore } from '../state/authStore'
 import { ArticleVersions } from './ArticleVersions'
 import { ArticleShare } from './ArticleShare'
@@ -84,6 +86,8 @@ export function Workspace() {
   const activeBoxId = useBookStore((s) => s.activeBoxId)
   const activeBookId = useBookStore((s) => s.library.activeBookId)
   const book = useBookStore((s) => s.activeBook())
+  const pair = languagePair(book?.languages)
+  const supportsWords = pair.source === "zh" && pair.target === "en"
   const goToShelf = useBookStore((s) => s.goToShelf)
   const renameBook = useBookStore((s) => s.renameBook)
   const prefs = usePrefsStore((s) => s.prefs)
@@ -324,7 +328,7 @@ export function Workspace() {
   // 把触发函数登记给划词工具条。双语+备料栏开着、且在「只给词」档时才给，
   // 否则那个按钮点了没地方显示。
   useEffect(() => {
-    const on = bilingual && prepOpen && !readMode && viewKind !== 'box' && toAiPolicy(book?.aiPolicy) === 'strict'
+    const on = supportsWords && bilingual && prepOpen && !readMode && viewKind !== 'box' && toAiPolicy(book?.aiPolicy) === 'strict'
     setPrepPhrase(on ? (p: string) => void addWordOnCard(p) : null)
     return () => setPrepPhrase(null)
   })
@@ -349,7 +353,7 @@ export function Workspace() {
   const translateThisCard = async () => {
     const showToast = useToastStore.getState().show
     const card = cardsFromEditor().find((c) => c.cardId === activeCardId)
-    if (!card) {
+    if (!card || !book) {
       showToast({ text: '先把光标放进一张卡里', kind: 'info' })
       return
     }
@@ -359,9 +363,17 @@ export function Workspace() {
       delete next[card.cardId]
       return next
     })
+    const sourceBookId = book.id
+    const owner = useAuthStore.getState().session?.user.id
+    const originalCard = JSON.stringify(book.doc?.content?.find((c: any) => c.attrs?.cardId === card.cardId))
     setTranslatingCards((prev) => new Set([...prev, card.cardId]))
     try {
-      const r = await requestTranslation(card.zhTexts)
+      const r = await requestTranslation(card.zhTexts, { languages: pair })
+      const current = useBookStore.getState().activeBook()
+      if (current?.id !== sourceBookId || useAuthStore.getState().session?.user.id !== owner || JSON.stringify(current.doc?.content?.find((c: any) => c.attrs?.cardId === card.cardId)) !== originalCard || JSON.stringify(languagePair(current.languages)) !== JSON.stringify(pair)) {
+        showToast({ text: '原文或语言设置已变化，请重新翻译', kind: 'info' })
+        return
+      }
       if (!r.ok) {
         setTranslateErrors((prev) => ({ ...prev, [card.cardId]: r.error }))
         return
@@ -382,7 +394,7 @@ export function Workspace() {
   // ——一整栏好词被集体冤枉。重备一次要半分钟和真钱，而补查证只是纯语料查询，
   // 1.3 秒、不花模型的钱，而且查过的词永久缓存。所以让它自己痊愈。
   useEffect(() => {
-    const panelOpen = bilingual && prepOpen && !readMode && viewKind !== 'box'
+    const panelOpen = supportsWords && bilingual && prepOpen && !readMode && viewKind !== 'box'
     if (!panelOpen || !activeCardId) return
     const targets = book?.hints?.[activeCardId]?.targets
     if (!targets || targets.length === 0) return
@@ -411,6 +423,8 @@ export function Workspace() {
 
   const showBilingual = bilingual && !readMode && viewKind !== 'box'
   const showPrep = showBilingual && prepOpen
+  const savedPair = languagePair(activeCardId ? book.translationLanguages?.[activeCardId] : undefined)
+  const matchingTranslation = activeCardId && savedPair.source === pair.source && savedPair.target === pair.target ? book.translations?.[activeCardId] : undefined
 
   return (
     <div
@@ -440,6 +454,7 @@ export function Workspace() {
           </button>
           <WorkspaceTitle key={`title-${book.id}`} book={book} renameBook={renameBook} />
           <div className="topbar-right">
+            <BookActions key={book.id} book={book} />
             <ArticleVersions key={`${book.id}:${versionOwner}`} book={book} onRestored={() => setVersionEpoch(v => v + 1)} />
             <ArticleShare book={book} />
             <ArticleExport book={book} />
@@ -463,7 +478,7 @@ export function Workspace() {
                 setNavOpen(!next)
                 setPrepOpen(next)
                 return next
-              })} title={bilingual ? '回到单语' : '中英并排'} aria-label={bilingual ? '回到单语' : '中英并排'}>
+              })} title={bilingual ? '回到单语' : '双语并排'} aria-label={bilingual ? '回到单语' : '双语并排'}>
                 <Languages size={16} strokeWidth={1.75} aria-hidden="true" />
               </button>
             )}
@@ -486,6 +501,12 @@ export function Workspace() {
             {!readMode && <ReadingSettings />}
           </div>
         </div>
+        {showBilingual && <div className="language-pair" role="group" aria-label="双语设置">
+          <label>原文 <select aria-label="原文语言" value={pair.source} onChange={e => { const source = e.target.value as Language; useBookStore.getState().setLanguages({source, target: source === pair.target ? pair.source : pair.target}) }}>{Object.entries(LANGUAGES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
+          <span>→</span>
+          <label>译文 <select aria-label="译文语言" value={pair.target} onChange={e => { const target = e.target.value as Language; useBookStore.getState().setLanguages({source: target === pair.source ? pair.target : pair.source, target}) }}>{Object.entries(LANGUAGES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
+          <span>左侧原文 · 右侧译文；切换语言保留已有文字</span>
+        </div>}
         {readMode ? (
           <TypesetView book={book} />
         ) : viewKind === 'box' ? (
@@ -494,7 +515,17 @@ export function Workspace() {
           <RiverEditor key={`${activeBookId}:${versionEpoch}`} />
         )}
       </main>
-      {showPrep && (
+      {showPrep && !supportsWords && <aside className="prep-sidebar">
+        <h3>{LANGUAGES[pair.source]} → {LANGUAGES[pair.target]}</h3>
+        <p>译文可直接在右侧手写。词语备料目前支持中译英。</p>
+        <label><input type="checkbox" checked={book.aiPolicy === 'auto'} onChange={e => setAiPolicy(e.target.checked ? 'auto' : 'strict')} />允许生成参考译文</label>
+        {book.aiPolicy === 'auto' && <>
+          <button disabled={!!activeCardId && translatingCards.has(activeCardId)} onClick={translateThisCard}>{activeCardId && translatingCards.has(activeCardId) ? '翻译中…' : '翻译这张卡'}</button>
+          {activeCardId && translateErrors[activeCardId] && <p role="alert">{translateErrors[activeCardId]}</p>}
+          {activeCardId && matchingTranslation?.map((line, i) => <p key={i}>{line}</p>)}
+        </>}
+      </aside>}
+      {showPrep && supportsWords && (
         <PrepSidebar
           targets={(activeCardId && book.hints?.[activeCardId]?.targets) || []}
           genre={(activeCardId && book.hints?.[activeCardId]?.genre) || 'other'}
@@ -507,7 +538,7 @@ export function Workspace() {
           warnings={activeCardId ? (prepWarnings[activeCardId] ?? []) : []}
           aiPolicy={toAiPolicy(book.aiPolicy)}
           onPolicyChange={setAiPolicy}
-          translation={activeCardId ? book.translations?.[activeCardId] : undefined}
+          translation={matchingTranslation}
           translating={!!activeCardId && translatingCards.has(activeCardId)}
           onTranslate={translateThisCard}
           translateError={activeCardId ? (translateErrors[activeCardId] ?? null) : null}

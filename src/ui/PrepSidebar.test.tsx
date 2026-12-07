@@ -91,7 +91,7 @@ describe('PrepSidebar', () => {
   it('auto 档显示整句译文，并说明它不会进英文栏', () => {
     const { container } = sidebar({ aiPolicy: 'auto', translation: ['The cat barred the door.'] })
     expect(container.querySelector('.prep-translation')?.textContent).toContain('The cat barred the door.')
-    expect(container.textContent).toContain('不会进你的英文栏')
+    expect(container.textContent).toContain('不会进你的译文栏')
   })
 
   it('auto 档不显示词卡——两档各看各的', () => {

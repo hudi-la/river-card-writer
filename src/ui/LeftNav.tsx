@@ -8,8 +8,6 @@ import { cardText, UniversalBoxModal } from './BoxView'
 import { autoCardColor } from '../editor/schema'
 import { countCardWords } from '../editor/wordCount'
 import { DROP_TARGET_CLASS } from '../editor/RiverEditor'
-import { Modal } from './Modal'
-import { OutlineDetail } from './OutlineDetail'
 
 // 大纲项：从 book.doc 里所有 style==='chapter'（章，level 1）/'h1'（节，level 2）的
 // 段落派生出来。index 是该标题在"所有章/节标题"里的序号（不分级别），点击大纲项时
@@ -1025,7 +1023,6 @@ export function LeftNav() {
   const viewKind = useBookStore((s) => s.viewKind)
   const activeBoxId = useBookStore((s) => s.activeBoxId)
   const openDoc = useBookStore((s) => s.openDoc)
-  const openBox = useBookStore((s) => s.openBox)
   const addBox = useBookStore((s) => s.addBox)
   const renameBox = useBookStore((s) => s.renameBox)
   const renameUniversalBox = useBookStore((s) => s.renameUniversalBox)
@@ -1146,7 +1143,6 @@ export function LeftNav() {
   useBoxRowDrag({ containerRef: railRef, moveBox })
 
   // Phase 14 Task 2：详细大纲搬进悬浮大窗——侧栏只留简略树 + 这一个按钮开窗。
-  const [detailOpen, setDetailOpen] = useState(false)
 
   // Phase 14 Task 4：书内点某个通用盒子也用悬浮大窗打开（不再走 openBox/viewKind
   // 那条给"本书盒子"用的路）——readOnly=false，书内有当前 doc，插入按钮可用。
@@ -1159,14 +1155,7 @@ export function LeftNav() {
           栏顶。「排列」是缩小版的原"详细 / 排列大纲"按钮，挪到标题右侧省地方。 */}
       <div className="rail-outline-head">
         <p className="rlabel nav-group">目录</p>
-        <button
-          type="button"
-          className="outline-arrange-btn"
-          title="详细 / 排列大纲"
-          onClick={() => setDetailOpen(true)}
-        >
-          排列
-        </button>
+
       </div>
       {!hasHeadings ? (
         <>
@@ -1244,9 +1233,10 @@ export function LeftNav() {
         <BoxRow
           key={b.id}
           box={b}
-          active={b.id === activeBoxId && viewKind === 'box'}
+          active={b.id === openUniversalBoxId}
           collapsed={collapsedBoxIds.has(b.id)}
-          onOpen={() => openBox(b.id)}
+          onOpen={() => setOpenUniversalBoxId(b.id)}
+          opensOverlay
           onToggleCollapsed={() => toggleBoxCollapsed(b.id)}
           onCarryCard={(cardId) => carry(b.id, cardId)}
           onRename={(name) => renameBox(b.id, name)}
@@ -1258,7 +1248,7 @@ export function LeftNav() {
         className="add"
         onClick={() => {
           const b = addBox('新盒子')
-          if (b) openBox(b.id)
+          if (b) setOpenUniversalBoxId(b.id)
         }}
       >
         <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -1284,10 +1274,8 @@ export function LeftNav() {
           extraClassName="universal-box"
         />
       ))}
+      <button className="add" onClick={() => { const box = useBookStore.getState().addUniversalBox("新通用盒子"); setOpenUniversalBoxId(box.id) }}><Plus size={14} /> 新通用盒子</button>
     </nav>
-    <Modal open={detailOpen} title="详细大纲" onClose={() => setDetailOpen(false)}>
-      <OutlineDetail />
-    </Modal>
     <UniversalBoxModal boxId={openUniversalBoxId} onClose={() => setOpenUniversalBoxId(null)} />
     </>
   )

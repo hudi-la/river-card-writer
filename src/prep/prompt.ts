@@ -1,6 +1,7 @@
 // 提示词正文放在同目录的 prompt.md，由构建时内联进来。
 // 之所以分开：它是要反复迭代的产品内容，不是代码；而且提示词的每一次改动都
 // 应该能在 git 里单独看见 diff。
+import { languagePair, LANGUAGES, type LanguagePair } from './languages'
 import PREP_SYSTEM from './prompt.md?raw'
 import PREP_SETTLED from './prompt-settled.md?raw'
 import PREP_WORD from './prompt-word.md?raw'
@@ -64,6 +65,8 @@ export function buildWordRequest(
 
 // 翻译：「给译文」档的按钮。跟备料、加词都是不同的功能——不挑词、不判断文体，
 // 只是逐段直译，所以提示词只有几行。整套备料提示词塞给它只会更慢更贵。
-export function buildTranslateRequest(zhTexts: string[]): { system: string; user: string } {
-  return { system: PREP_TRANSLATE, user: JSON.stringify(zhTexts) }
+export function buildTranslateRequest(zhTexts: string[], pair?: LanguagePair): { system: string; user: string } {
+  const { source, target } = languagePair(pair)
+  const system = source === 'zh' && target === 'en' ? PREP_TRANSLATE : `输入是一个 JSON 数组，每个元素是一段${LANGUAGES[source]}。逐段译成${LANGUAGES[target]}。一段对一段，顺序不变，不合并、不拆分。忠实原意和语气，不增不删，不解释。只输出 JSON：{"translation":["第一段译文","第二段译文"]}`
+  return { system, user: JSON.stringify(zhTexts) }
 }

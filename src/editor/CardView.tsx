@@ -1,3 +1,4 @@
+import { languagePair, LANGUAGES } from '../prep/languages'
 import { EnglishSelectionToolbar } from './EnglishSelectionToolbar'
 import { useEffect, useRef } from 'react'
 import { NodeViewWrapper, NodeViewContent, type NodeViewProps } from '@tiptap/react'
@@ -34,6 +35,8 @@ function EnField({
   onColor: (color: string | null) => void
   onCommit: (paragraphs: string[], format: EnParagraph[] | null) => void
 }) {
+  const languages = useBookStore(s => s.activeBook()?.languages)
+  const targetLabel = LANGUAGES[languagePair(languages).target]
   const ref = useRef<HTMLDivElement>(null)
   const initial = useRef('')
   const toolbar = useRef<HTMLDivElement>(null)
@@ -86,7 +89,7 @@ function EnField({
       data-placeholder={placeholder}
       role="textbox"
       aria-multiline="true"
-      aria-label="这张卡的英文"
+      aria-label={`这张卡的${targetLabel}`}
       spellCheck
       suppressContentEditableWarning
       onInput={(e) => syncEmpty(e.currentTarget)}
@@ -201,7 +204,7 @@ export function CardView({ node, updateAttributes, editor }: NodeViewProps) {
       <aside className="card-en" contentEditable={false}>
         {state === 'invalidated' ? (
           <p className="card-en-note" data-kind="invalidated">
-            中文改过，之前的确认已失效
+            原文改过，之前的确认已失效
           </p>
         ) : null}
         {en == null && hitCount > 0 ? (

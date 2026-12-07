@@ -1,14 +1,13 @@
-import { ArchiveCopy } from './ArchiveCopy'
+import { BookActions } from './BookActions'
+import { CoverPattern } from './CoverEditor'
 import { RecoverManuscripts } from './RecoverManuscripts'
-import { ArticleShare } from './ArticleShare'
-import { ArticleExport } from './ArticleExport'
 import { useState, useEffect, useRef } from 'react'
 import { Plus, Palette, Trash2, Download, Smile, MoreHorizontal, Pencil, Info } from 'lucide-react'
 import { useBookStore, isValidCover, type Book, type Box } from '../state/bookStore'
 import { exportBook, sanitizeFilename } from '../state/backup'
-import { downloadTextFile, todayStamp } from './download'
+import { downloadTextFile } from './download'
 import { UniversalBoxModal } from './BoxView'
-import { CoverEditorModal, coverToCss } from './CoverEditor'
+import { coverToCss } from './CoverEditor'
 import { UserCenter } from './UserCenter'
 
 // 纯函数：书 id 哈希出两三个低饱和柔色，拼一个 linear-gradient 当封面——不碰真实
@@ -35,30 +34,11 @@ export function coverBackground(book: Book): string {
 function BookCard({ book }: { book: Book }) {
   const openBook = useBookStore((s) => s.openBook)
   const renameBook = useBookStore((s) => s.renameBook)
-  const deleteBook = useBookStore((s) => s.deleteBook)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(book.title)
-  const [coverEditorOpen, setCoverEditorOpen] = useState(false)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
   // 有自定义封面、且没被明确关掉纹理时才叠加那层细纹理；自动渐变封面维持老样子
   // （一直都带纹理），不需要额外判断。
   const hasTexture = !isValidCover(book.cover) || book.cover.texture !== false
-
-  useEffect(() => {
-    if (!menuOpen) return
-    const onDown = (e: MouseEvent) => {
-      if ((e.target as Element)?.closest?.('.modal-backdrop')) return
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false)
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [menuOpen])
 
   const commitRename = () => {
     const title = draft.trim()
@@ -66,78 +46,18 @@ function BookCard({ book }: { book: Book }) {
     setEditing(false)
   }
 
-  const doExport = () => {
-    const json = exportBook(book, new Date().toISOString())
-    downloadTextFile(`card-writer-${sanitizeFilename(book.title)}-${todayStamp()}.json`, json)
-  }
-
   return (
-    <div className="book-card" onClick={() => !editing && !menuOpen && openBook(book.id)}>
+    <div className="book-card" onClick={() => !editing && openBook(book.id)}>
       <div
         className={`book-cover${hasTexture ? '' : ' book-cover--no-texture'}`}
         style={{ backgroundImage: coverBackground(book) }}
       >
+        <CoverPattern cover={book.cover} />
         <button type="button" className="shelf-open" aria-label={`打开《${book.title}》`} onClick={(e) => { e.stopPropagation(); openBook(book.id) }} />
         {/* 右上角「⋯」菜单：合并 重命名 / 自定义封面 / 导出 / 删除。嵌在 .book-cover
             内部，绝对定位相对封面算，不会落到书名边上。 */}
-        <button
-          className="book-menu-btn"
-          aria-label={`《${book.title}》的更多操作`}
-          aria-expanded={menuOpen}
-          title="更多"
-          onClick={(e) => {
-            e.stopPropagation()
-            setMenuOpen((v) => !v)
-          }}
-        >
-          <MoreHorizontal size={16} strokeWidth={2} aria-hidden="true" />
-        </button>
-        {menuOpen && (
-          <div className="book-menu" ref={menuRef} onClick={(e) => e.stopPropagation()}>
-            <button
-              className="book-menu-item"
-              onClick={() => {
-                setMenuOpen(false)
-                setDraft(book.title)
-                setEditing(true)
-              }}
-            >
-              <Pencil size={14} strokeWidth={1.75} aria-hidden="true" /> 重命名
-            </button>
-            <button
-              className="book-menu-item"
-              onClick={() => {
-                setMenuOpen(false)
-                setCoverEditorOpen(true)
-              }}
-            >
-              <Palette size={14} strokeWidth={1.75} aria-hidden="true" /> 自定义封面
-            </button>
-            <button
-              className="book-menu-item"
-              onClick={() => {
-                setMenuOpen(false)
-                doExport()
-              }}
-            >
-              <Download size={14} strokeWidth={1.75} aria-hidden="true" /> 导出备份
-            </button>
-            <ArchiveCopy book={book} />
-            <ArticleShare book={book} menu />
-            <ArticleExport book={book} menu />
-            <button
-              className="book-menu-item book-menu-danger"
-              onClick={() => {
-                setMenuOpen(false)
-                if (window.confirm(`删除《${book.title}》？此操作不可撤销。`)) deleteBook(book.id)
-              }}
-            >
-              <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> 删除
-            </button>
-          </div>
-        )}
+        <BookActions book={book} shelf />
       </div>
-      <CoverEditorModal book={book} open={coverEditorOpen} onClose={() => setCoverEditorOpen(false)} />
       {editing ? (
         <input
           className="book-title-edit" aria-label="书名"

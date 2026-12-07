@@ -58,6 +58,12 @@ export function autoCover(id: string): Cover {
   return { colors: [hslToHex(hue1, 38, 78), hslToHex(hue2, 32, 70), hslToHex(hue3, 30, 82)], angle: 135, texture: true }
 }
 
+export function CoverPattern({ cover }: { cover?: Cover }) {
+  if (!cover?.emoji) return null
+  const size = cover.patternSize ?? 48
+  return <div className="cover-pattern" aria-hidden="true" style={{gridTemplateColumns: `repeat(auto-fill, minmax(${size}px, 1fr))`, gridAutoRows: size, fontSize: size * .55}}>{Array.from({length: 160}, (_, i) => <span key={i}>{cover.emoji}</span>)}</div>
+}
+
 export function CoverEditorModal({ book, open, onClose }: { book: Book; open: boolean; onClose: () => void }) {
   const setBookCover = useBookStore((s) => s.setBookCover)
   const clearBookCover = useBookStore((s) => s.clearBookCover)
@@ -93,7 +99,10 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
   return (
     <Modal open={open} title={`封面 · ${book.title}`} onClose={onClose}>
       <div className="cover-editor">
-        <div className="cover-editor-preview" style={{ backgroundImage: coverToCss(draft) }} data-texture={draft.texture !== false} />
+        <div className="cover-editor-preview" style={{ backgroundImage: coverToCss(draft) }} data-texture={draft.texture !== false}><CoverPattern cover={draft} /></div>
+        <label>平铺图案 <input aria-label="封面 emoji" placeholder="例如 🌿、🌊、📚" maxLength={32} value={draft.emoji ?? ""} onChange={e => setDraft({...draft, emoji: e.target.value})} /></label>
+        <div className="cover-emoji-options">{["🌿", "🌊", "🌙", "📚", "🌸", "🦋", "🍋", "✨"].map(emoji => <button key={emoji} onClick={() => setDraft({...draft, emoji})}>{emoji}</button>)}<button onClick={() => setDraft({...draft, emoji: undefined})}>无图案</button></div>
+        <label>图案大小 <input aria-label="图案大小" type="range" min="24" max="96" value={draft.patternSize ?? 48} onChange={e => setDraft({...draft, patternSize: Number(e.target.value)})} /></label>
 
         <div className="cover-editor-row">
           <span className="cover-editor-label">三个颜色</span>
@@ -132,7 +141,7 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
             />
             纹理
           </label>
-          <button type="button" className="cover-editor-shuffle" onClick={() => setDraft(randomCover())}>
+          <button type="button" className="cover-editor-shuffle" onClick={() => setDraft({ ...randomCover(), emoji: draft.emoji, patternSize: draft.patternSize })}>
             🎲 随机
           </button>
         </div>
@@ -145,7 +154,7 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
               className="cover-editor-preset"
               title={p.name}
               style={{ backgroundImage: coverToCss(p.cover) }}
-              onClick={() => setDraft(p.cover)}
+              onClick={() => setDraft({ ...p.cover, emoji: draft.emoji, patternSize: draft.patternSize })}
             >
               <span className="cover-editor-preset-name">{p.name}</span>
             </button>

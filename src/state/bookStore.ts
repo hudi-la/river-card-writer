@@ -4,6 +4,7 @@ import { persistDrafts, recoverDrafts, reportLocalSave, resetLocalDraftTracking 
 import { create } from 'zustand'
 import { nanoid } from 'nanoid'
 import { mergeImported, mergeUniversalCards } from './backup'
+import { languagePair, type LanguagePair } from '../prep/languages'
 import type { AiPolicy, PrepResult } from '../prep/types'
 import type { Tier } from '../prep/verify'
 import { usedCandidates, mergeUsed, settledPairs } from '../prep/usedWords'
@@ -19,7 +20,7 @@ export type Box = { id: string; name: string; cards: any[]; emoji?: string; colo
 // 自定义封面（可选）：三色渐变 + 可调角度 + 可选纹理开关。缺失时封面回退到
 // coverGradient(id) 那个自动哈希渐变——这是唯一的新增可选属性，绝不影响
 // doc/boxes，也绝不会让没设置过封面的老书/新书表现有任何变化。
-export type Cover = { colors: [string, string, string]; angle?: number; texture?: boolean }
+export type Cover = { colors: [string, string, string]; angle?: number; texture?: boolean; emoji?: string; patternSize?: number }
 
 // 宽松校验，永不抛出：只要求 colors 是三个字符串；angle/texture 存在时要求
 // 类型对——不对的形状（脏数据、以后格式演化留下的旧样子）一律当"没有封面"处理，
@@ -30,6 +31,8 @@ export function isValidCover(raw: any): raw is Cover {
   if (!raw.colors.every((c: any) => typeof c === 'string')) return false
   if (raw.angle !== undefined && typeof raw.angle !== 'number') return false
   if (raw.texture !== undefined && typeof raw.texture !== 'boolean') return false
+  if (raw.emoji !== undefined && (typeof raw.emoji !== 'string' || raw.emoji.length > 32)) return false
+  if (raw.patternSize !== undefined && (!Number.isFinite(raw.patternSize) || raw.patternSize < 24 || raw.patternSize > 96)) return false
   return true
 }
 // updatedAt：本书内容最后一次改动的时间（ISO string），每次改标题/正文/盒子都要
@@ -54,7 +57,7 @@ export function isValidCover(raw: any): raw is Cover {
 // 好词被集体冤枉、徽章沦为纯噪音（spec §11.1 说的那个负资产）。
 // 一个词的历史语料频率不会变，所以这份记录永不过期，也能用来预热查证器。
 // 两个都是可选字段，老书读出来是 undefined、行为零变化，跟 cover/subtitle 同一个路子。
-export type Book = { archivedInto?: string; id: string; title: string; doc: any; boxes: Box[]; updatedAt?: string; cover?: Cover; subtitle?: string; author?: string; hints?: Record<string, PrepResult>; aiPolicy?: AiPolicy; verified?: Record<string, Tier>; used?: Record<string, number>; settled?: Record<string, string>; translations?: Record<string, string[]> }
+export type Book = { translationLanguages?: Record<string, LanguagePair>; languages?: LanguagePair; archivedInto?: string; id: string; title: string; doc: any; boxes: Box[]; updatedAt?: string; cover?: Cover; subtitle?: string; author?: string; hints?: Record<string, PrepResult>; aiPolicy?: AiPolicy; verified?: Record<string, Tier>; used?: Record<string, number>; settled?: Record<string, string>; translations?: Record<string, string[]> }
 export type Library = { books: Book[]; activeBookId: string | null; universalBoxes: Box[] }
 
 // 库级通用盒子：不属于任何一本书，跨所有书共享同一份实例。Phase 14 起支持
@@ -113,6 +116,7 @@ type BookState = {
   // mergeUniversalCards）——只增不减，重复导入不产生重复卡。
   importUniversalCards: (cards: any[]) => void
   updateDoc: (doc: object, rekeys?: CardRekey[]) => void
+  setLanguages: (pair: LanguagePair) => void
   setAiPolicy: (policy: AiPolicy) => void
   // 划词「加词」只追加，整张卡重新备料才替换。
   appendCardHints: (cardId: string, result: PrepResult) => void
@@ -850,6 +854,9 @@ export const useBookStore = create<BookState>((set, get) => {
     updateDoc: (doc, rekeys = []) => {
       withActiveBook((book) => ({ book: repairBookCardIds(copyCardAssociations({ ...book, doc }, rekeys)), result: undefined }))
     },
+    setLanguages: (pair) => {
+      withActiveBook(book => ({ book: { ...book, languages: languagePair(pair) }, result: undefined }))
+    },
     setAiPolicy: (aiPolicy) => {
       withActiveBook((book) => ({ book: { ...book, aiPolicy }, result: undefined }))
     },
@@ -908,7 +915,7 @@ export const useBookStore = create<BookState>((set, get) => {
     },
     setCardTranslation: (cardId, translation) => {
       withActiveBook((book) => ({
-        book: { ...book, translations: { ...(book.translations ?? {}), [cardId]: translation } },
+        book: { ...book, translations: { ...(book.translations ?? {}), [cardId]: translation }, translationLanguages: { ...book.translationLanguages, [cardId]: languagePair(book.languages) } },
         result: undefined,
       }))
     },

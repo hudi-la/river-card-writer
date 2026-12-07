@@ -1,3 +1,4 @@
+import type { LanguagePair } from './languages'
 import { supabase } from '../lib/supabase'
 import { buildPrepRequest, buildTranslateRequest, buildWordRequest } from './prompt'
 import { parsePrepResponse, parseTranslateResponse, parseWordResponse } from './parse'
@@ -71,11 +72,11 @@ export async function requestWord(
 // 翻译：把一张卡逐段译成英文，只在「给译文」档的边栏里当参考。
 export async function requestTranslation(
   zhTexts: string[],
-  deps: { invoke?: InvokeFn } = {}
+  deps: { invoke?: InvokeFn; languages?: LanguagePair } = {}
 ): Promise<{ ok: true; value: string[] } | { ok: false; error: string }> {
   const invoke = deps.invoke ?? defaultInvoke
   try {
-    const { system, user } = buildTranslateRequest(zhTexts)
+    const { system, user } = buildTranslateRequest(zhTexts, deps.languages)
     const { data, error } = await invoke('prep', { body: { kind: 'model', system, user } })
     if (error) return { ok: false, error: error.message }
     if (data?.error) return { ok: false, error: String(data.error) }

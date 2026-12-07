@@ -3,9 +3,9 @@
 export type CardRekey = { from: string; to: string }
 export const CARD_REKEYS = 'river:card-rekeys'
 
-export function copyCardAssociations<T extends { hints?: Record<string, any>; translations?: Record<string, any> }>(book: T, changes: CardRekey[]): T {
+export function copyCardAssociations<T extends { hints?: Record<string, any>; translationLanguages?: Record<string, any>; translations?: Record<string, any> }>(book: T, changes: CardRekey[]): T {
   let next = book
-  for (const field of ['hints', 'translations'] as const) {
+  for (const field of ['hints', 'translations', 'translationLanguages'] as const) {
     let values = book[field]
     for (const { from, to } of changes) {
       if (values && Object.prototype.hasOwnProperty.call(values, from) && !Object.prototype.hasOwnProperty.call(values, to)) {
@@ -17,7 +17,7 @@ export function copyCardAssociations<T extends { hints?: Record<string, any>; tr
   return next
 }
 
-export function repairBookCardIds<T extends { doc?: any; hints?: Record<string, any>; translations?: Record<string, any> }>(book: T): T {
+export function repairBookCardIds<T extends { doc?: any; hints?: Record<string, any>; translationLanguages?: Record<string, any>; translations?: Record<string, any> }>(book: T): T {
   const cards = book.doc?.content
   if (!Array.isArray(cards)) return book
   // Reserve even later IDs and orphaned associations. The same legacy snapshot

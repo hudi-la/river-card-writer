@@ -289,7 +289,7 @@ function TranslationPane({
             <p key={i}>{line}</p>
           ))}
           <p className="prep-translation-note">
-            它不会进你的英文栏。照着重打一遍的话，文件层面看不出区别——那句话的来源就不是你了。
+            它不会进你的译文栏。照着重打一遍的话，文件层面看不出区别——那句话的来源就不是你了。
           </p>
         </section>
       ) : null}
@@ -300,7 +300,7 @@ function TranslationPane({
         </div>
       ) : null}
       {!has && !translating && !error ? (
-        <p className="prep-empty">按「翻译」把光标所在这张卡逐段译成英文，一段对一段。</p>
+        <p className="prep-empty">按「翻译」把光标所在这张卡译成所选目标语言，一段对一段。</p>
       ) : null}
       {onTranslate ? (
         <button className="prep-card-btn" onClick={onTranslate} disabled={translating}>

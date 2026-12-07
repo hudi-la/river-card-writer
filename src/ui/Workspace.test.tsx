@@ -31,7 +31,8 @@ describe('Workspace', () => {
     await userEvent.click(screen.getByText('新盒子'))
     const boxes = useBookStore.getState().activeBook()!.boxes
     expect(boxes.length).toBe(1)
-    expect(useBookStore.getState().viewKind).toBe('box')
+    expect(useBookStore.getState().viewKind).toBe('doc')
+    expect(screen.getByRole('dialog', {name: '新盒子'})).toBeTruthy()
   })
 
   it('顶部显示当前书标题', async () => {
@@ -86,7 +87,7 @@ describe('Workspace', () => {
   it('切到双语时目录自动收起——那时横向空间最紧张', async () => {
     const { container } = render(<Workspace />)
     await new Promise((r) => setTimeout(r, 0))
-    await userEvent.click(screen.getByLabelText('中英并排'))
+    await userEvent.click(screen.getByLabelText('双语并排'))
     expect(container.querySelector('.rail')).toBeNull()
     expect(container.querySelector('.app--bilingual')).toBeTruthy()
   })
@@ -94,7 +95,7 @@ describe('Workspace', () => {
   it('双语里仍然能把目录叫回来——不能一关了之，作者还要跳章节', async () => {
     const { container } = render(<Workspace />)
     await new Promise((r) => setTimeout(r, 0))
-    await userEvent.click(screen.getByLabelText('中英并排'))
+    await userEvent.click(screen.getByLabelText('双语并排'))
     await userEvent.click(screen.getByLabelText('打开目录'))
     expect(container.querySelector('.rail')).toBeTruthy()
     // 目录回来了，双语也还在
@@ -104,7 +105,7 @@ describe('Workspace', () => {
   it('退回单语时目录自动回来', async () => {
     const { container } = render(<Workspace />)
     await new Promise((r) => setTimeout(r, 0))
-    await userEvent.click(screen.getByLabelText('中英并排'))
+    await userEvent.click(screen.getByLabelText('双语并排'))
     expect(container.querySelector('.rail')).toBeNull()
     await userEvent.click(screen.getByLabelText('回到单语'))
     expect(container.querySelector('.rail')).toBeTruthy()
@@ -113,7 +114,7 @@ describe('Workspace', () => {
   it('进双语时备料边栏默认打开——那是双语模式的主要用途', async () => {
     const { container } = render(<Workspace />)
     await new Promise((r) => setTimeout(r, 0))
-    await userEvent.click(screen.getByLabelText('中英并排'))
+    await userEvent.click(screen.getByLabelText('双语并排'))
     expect(container.querySelector('.prep-sidebar')).toBeTruthy()
   })
 
@@ -145,7 +146,7 @@ describe('Workspace', () => {
 
     try {
       render(<Workspace />)
-      await userEvent.click(screen.getByLabelText('中英并排'))
+      await userEvent.click(screen.getByLabelText('双语并排'))
       const redo = await screen.findByRole('button', { name: '重新备料' })
       await userEvent.click(redo)
       await screen.findByText('模型暂时不可用')
@@ -164,12 +165,12 @@ describe('Workspace', () => {
   it('关掉备料边栏后再进一次双语，它还是打开的——不记上一次的关闭', async () => {
     const { container } = render(<Workspace />)
     await new Promise((r) => setTimeout(r, 0))
-    await userEvent.click(screen.getByLabelText('中英并排'))
+    await userEvent.click(screen.getByLabelText('双语并排'))
     await userEvent.click(screen.getByLabelText('收起备料'))
     expect(container.querySelector('.prep-sidebar')).toBeNull()
 
     await userEvent.click(screen.getByLabelText('回到单语'))
-    await userEvent.click(screen.getByLabelText('中英并排'))
+    await userEvent.click(screen.getByLabelText('双语并排'))
     expect(container.querySelector('.prep-sidebar')).toBeTruthy()
   })
 })

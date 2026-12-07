@@ -43,7 +43,7 @@ export function ArticleShare({ book, menu = false }: { book: Book; menu?: boolea
     <Modal title="分享全文" open={open} onClose={() => setOpen(false)}>
       <div className="article-export article-share">
         <p>分享版式：{layout === 'paper' ? '论文（双栏）' : '书（单栏）'}，与排版预览一致。</p>
-        <p>生成一个可以直接打开的全文链接，发给朋友或 GPT。中英文按“一段中文、一段英文”排列。</p>
+        <p>生成一个可以直接打开的全文链接，发给朋友或 GPT。原文和译文逐段对照排列。</p>
         <p><strong>拿到链接的人都能阅读。</strong>只分享当前正文，不含素材盒和备料。后续编辑不会自动更新分享页；你可以撤销旧链接，再分享新版本。</p>
         {preview.warnings.map(w => <p key={w} role="status">{w}</p>)}
         <details><summary>查看将要分享的全文</summary><textarea aria-label="分享全文预览" readOnly value={preview.text} /></details>

@@ -431,6 +431,12 @@ export function UniversalBoxModal({
 
   return (
     <Modal open={boxId !== null} title={box?.name ?? ''} onClose={onClose} className="modal-backdrop--box">
+      {box && <label className="box-name-field">盒子名称 <input aria-label="盒子名称" key={box.id + box.name} defaultValue={box.name} onFocus={e => e.target.select()} onBlur={e => {
+        const name = e.target.value.trim(); if (!name) { e.target.value = box.name; return }; if (name === box.name) return
+        const state = useBookStore.getState()
+        if (state.library.universalBoxes.some(b => b.id === box.id)) state.renameUniversalBox(box.id, name)
+        else state.renameBox(box.id, name)
+      }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = box.name; e.currentTarget.blur(); e.stopPropagation() } }} /></label>}
       {boxId === UNIVERSAL_BOX_ID && <UniversalBoxControls />}
       <BoxView boxId={boxId} readOnly={readOnly} />
     </Modal>

@@ -1514,3 +1514,19 @@ button.shelf-add-book, button.box-tile-add { border: 0; padding: 0; background: 
 .ts-strike.ts-underline { text-decoration: line-through underline; }
 
 .selection-toolbar--inactive { display: none !important; }
+
+/* Menus live outside clipped covers; all actions remain reachable on short screens. */
+.book-menu--floating { z-index: 1100; overflow-y: auto; overscroll-behavior: contain; }
+.cover-pattern { position: absolute; inset: 0; display: grid; overflow: hidden; pointer-events: none; align-items: center; text-align: center; }
+.cover-pattern span { transform: rotate(-15deg); }
+.cover-editor-preview { position: relative; overflow: hidden; }
+.cover-emoji-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.cover-emoji-options button { padding: 8px; }
+.box-name-field { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.box-name-field input { flex: 1; min-width: 0; padding: 8px; }
+.modal-body { min-height: 0; }
+.modal-panel { max-height: calc(100dvh - 32px); }
+
+.language-pair { display:flex; gap:12px; flex-wrap:wrap; align-items:center; padding:12px 20px; font-size:13px; }
+.language-pair select { padding:6px; font:inherit; }
+.language-pair > span:last-child { color:var(--muted); }
