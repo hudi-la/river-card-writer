@@ -30,28 +30,34 @@ export const COVER_PRESETS: { name: string; cover: Cover }[] = [
   { name: '紫罗兰', cover: { colors: ['#a98cc4', '#7fa3c4', '#c9b8e0'], angle: 150, texture: true } },
 ]
 
-// 洗牌：跟 coverGradient(id) 同一套哈希公式，只是把哈希换成 Math.random()——
-// 保证随机出来的三色永远落在同一个柔和、低饱和的色相/明度范围内，不会开出
-// 刺眼的撞色，"玩一玩"但不出戏。
+// Saturated palettes span bright, jewel and dark colors instead of pastel-only output.
+const COLOR_PROFILES = [
+  [[82, 53], [76, 40], [88, 58]],
+  [[72, 35], [80, 47], [68, 26]],
+  [[66, 22], [76, 34], [84, 45]],
+] as const
+function palette(hues: number[], profile: number): [string, string, string] {
+  return hues.map((hue, i) => hslToHex(hue, ...COLOR_PROFILES[profile][i])) as [string, string, string]
+}
 export function randomCover(): Cover {
   const hue1 = Math.floor(Math.random() * 360)
   const hue2 = (hue1 + 40 + Math.floor(Math.random() * 60)) % 360
   const hue3 = (hue1 + 160 + Math.floor(Math.random() * 60)) % 360
   return {
-    colors: [hslToHex(hue1, 38, 78), hslToHex(hue2, 32, 70), hslToHex(hue3, 30, 82)],
+    colors: palette([hue1, hue2, hue3], Math.floor(Math.random() * COLOR_PROFILES.length)),
     angle: Math.floor(Math.random() * 360),
     texture: true,
   }
 }
 
-// Sample the locally rendered emoji palette; use a pale tint so the symbols stay legible.
+// Sample the locally rendered emoji palette and retain a rich, contrasting background.
 const emojiBackgroundCache = new Map<string, string>()
 export function emojiBackground(cover: Cover): string {
   const emojis = coverEmojis(cover)
   const key = emojis.join('|')
   const cached = emojiBackgroundCache.get(key)
   if (cached) return cached
-  const fallback = '#f5f0e8'
+  const fallback = '#3b5268'
   if (!emojis.length || typeof document === 'undefined' || typeof CanvasRenderingContext2D === 'undefined') return fallback
   try {
     const canvas = document.createElement('canvas')
@@ -75,7 +81,7 @@ export function emojiBackground(cover: Cover): string {
       }
     }
     const dominant = hues.indexOf(Math.max(...hues))
-    const color = hues[dominant] > 0 ? hslToHex(dominant * 15, 38, 94) : fallback
+    const color = hues[dominant] > 0 ? hslToHex(dominant * 15, 62, 38) : fallback
     if (emojiBackgroundCache.size > 256) emojiBackgroundCache.clear()
     emojiBackgroundCache.set(key, color)
     return color
@@ -98,7 +104,7 @@ export function autoCover(id: string): Cover {
   const hue1 = h % 360
   const hue2 = (hue1 + 40 + ((h >> 3) % 60)) % 360
   const hue3 = (hue1 + 160 + ((h >> 7) % 60)) % 360
-  return { colors: [hslToHex(hue1, 38, 78), hslToHex(hue2, 32, 70), hslToHex(hue3, 30, 82)], angle: 135, texture: true }
+  return { colors: palette([hue1, hue2, hue3], (h >>> 12) % COLOR_PROFILES.length), angle: 135, texture: true }
 }
 
 export function CoverPattern({ cover }: { cover?: Cover }) {

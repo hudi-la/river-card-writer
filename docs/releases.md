@@ -314,3 +314,11 @@ Rollback: previous Pages production deployment `de16b947-bd5c-4b60-865b-88a3bac5
 - Validation: 889 tests / 76 files passed; production build and diff check passed. Browser verified visual layout and keyboard switching in both directions.
 - Rollback: baseline deployment above; no data or schema changes.
 - Published source `cb5bd2027aeebf48f201d552a64c490b9d4ec803`, pushed and remote-verified on `codex/river-cover-tabs-20261207`. Production/main Pages `81551cef-ab6e-4b08-b091-cd132c987d6f` (`https://81551cef.card-writer.pages.dev`). Custom-domain index/share HTML and all five generated assets matched build bytes.
+
+## 2026-12-07 — Rich automatic and random cover colors
+
+- Baseline live assets verified against `cb5bd20` / Pages `81551cef`.
+- Random gradients now choose saturated bright, jewel and dark palettes (66–88% saturation, 22–58% lightness). Unsaved automatic covers share the same palette function with the editor, using a stable ID-derived profile. Explicitly saved gradients remain unchanged until edited/randomized.
+- Emoji automatic backgrounds retain the detected dominant hue at 62% saturation / 38% lightness instead of the old 38% / 94% pastel tint. Neutral fallback is slate blue. This rendering update applies to existing emoji covers without rewriting content.
+- Validation: 889 tests / 76 files passed; production build and diff check passed. Browser confirmed rose-colored cherry blossom background and a saturated green/purple randomized gradient.
+- Rollback: baseline Pages deployment; no content or schema migration.

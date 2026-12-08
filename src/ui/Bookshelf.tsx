@@ -7,25 +7,15 @@ import { useBookStore, isValidCover, type Book, type Box } from '../state/bookSt
 import { exportBook, sanitizeFilename } from '../state/backup'
 import { downloadTextFile } from './download'
 import { UniversalBoxModal } from './BoxView'
-import { coverToCss } from './CoverEditor'
+import { autoCover, coverToCss } from './CoverEditor'
 import { UserCenter } from './UserCenter'
 
-// 纯函数：书 id 哈希出两三个低饱和柔色，拼一个 linear-gradient 当封面——不碰真实
-// 图片，呼应"纹理+三色渐变"的封面审美（具体纹理叠层在 CSS ::after 里统一加，不
-// 需要 id 相关，保持这里纯粹只管配色）。同一个 id 每次都得到同一张封面。
+// Stable automatic palettes share the editor's colors exactly.
 export function coverGradient(id: string): string {
-  let h = 0
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
-  const hue1 = h % 360
-  const hue2 = (hue1 + 40 + ((h >> 3) % 60)) % 360
-  const hue3 = (hue1 + 160 + ((h >> 7) % 60)) % 360
-  return `linear-gradient(135deg, hsl(${hue1} 38% 78%), hsl(${hue2} 32% 70%), hsl(${hue3} 30% 82%))`
+  return coverToCss(autoCover(id))
 }
 
-// 封面背景：book.cover 存在就用它（三色渐变+可调角度），否则回退到老的自动哈希
-// 渐变——这是唯一的分支，没设置过封面的书（老书、新建的书）表现跟改动前完全
-// 一致。cover 形状万一是脏数据（比如导入了一份手改过的备份），isValidCover 兜
-// 底，绝不因为渲染这一步炸掉整个书柜。
+// Preserve explicitly saved gradients; automatic covers use the current palette.
 export function coverBackground(book: Book): string {
   if (isValidCover(book.cover)) return coverToCss(book.cover)
   return coverGradient(book.id)
