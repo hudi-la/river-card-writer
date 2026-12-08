@@ -306,3 +306,10 @@ Rollback: previous Pages production deployment `de16b947-bd5c-4b60-865b-88a3bac5
 - Validation: 889 tests / 76 files passed for layout, final 23 bookshelf tests passed after automatic-color change; build and diff check passed. Browser verified emoji and gradient desktop layouts, a 390px viewport without dialog horizontal overflow, and cherry blossom producing a pale pink background.
 - Rollback: baseline deployment above; no schema migration.
 - Published source `4404d89bdb538987d578020fa4550eba9c90922c`, pushed and remote-verified on `codex/river-compact-cover-20261207`. Production/main Pages `9845e701-1e90-4c8c-a068-f6a3d801db69` (`https://9845e701.card-writer.pages.dev`). Custom-domain index/share HTML and all five generated assets matched build bytes.
+
+## 2026-12-07 — Cover type tabs
+
+- Baseline live assets verified against `4404d89` / Pages `9845e701-1e90-4c8c-a068-f6a3d801db69`.
+- Replace separate emoji/gradient buttons with a shared tab strip and selected underline. Add tablist/tab/tabpanel semantics, roving focus and Left/Right/Home/End keyboard switching. Existing mode settings remain intact.
+- Validation: 889 tests / 76 files passed; production build and diff check passed. Browser verified visual layout and keyboard switching in both directions.
+- Rollback: baseline deployment above; no data or schema changes.

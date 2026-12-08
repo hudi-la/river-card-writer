@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import { useBookStore, type Book, type Cover } from '../state/bookStore'
 import { Modal } from './Modal'
 const EmojiCatalog = lazy(() => import('./emoji/EmojiCatalog'))
@@ -131,6 +131,7 @@ export function CoverPattern({ cover }: { cover?: Cover }) {
 }
 
 export function CoverEditorModal({ book, open, onClose }: { book: Book; open: boolean; onClose: () => void }) {
+  const tabsId = useId()
   const [pickerOpen, setPickerOpen] = useState(false)
   const setBookCover = useBookStore((s) => s.setBookCover)
   const clearBookCover = useBookStore((s) => s.clearBookCover)
@@ -172,11 +173,17 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
       <div className="cover-editor">
         <div className="cover-editor-preview" style={{ background: coverToCss(draft) }} data-texture={!emojiMode && draft.texture !== false}><CoverPattern cover={draft} /></div>
         <div className="cover-editor-controls">
-        <div className="cover-modes" role="group" aria-label="封面类型">
-          <button type="button" aria-pressed={emojiMode} onClick={() => setDraft({...draft, mode: 'emoji', emojis: emojis.length ? emojis : ['🌿']})}>emoji</button>
-          <button type="button" aria-pressed={!emojiMode} onClick={() => setDraft({...draft, mode: 'gradient'})}>渐变</button>
+        <div className="cover-type-tabs" role="tablist" aria-label="封面类型" onKeyDown={event => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+          event.preventDefault()
+          const nextEmoji = event.key === 'Home' || (event.key !== 'End' && !emojiMode)
+          setDraft({...draft, mode: nextEmoji ? 'emoji' : 'gradient', emojis: nextEmoji && !emojis.length ? ['🌿'] : emojis})
+          event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextEmoji ? 0 : 1]?.focus()
+        }}>
+          <button type="button" role="tab" id={`${tabsId}-emoji`} aria-controls={`${tabsId}-emoji-panel`} aria-selected={emojiMode} tabIndex={emojiMode ? 0 : -1} onClick={() => setDraft({...draft, mode: 'emoji', emojis: emojis.length ? emojis : ['🌿']})}>emoji</button>
+          <button type="button" role="tab" id={`${tabsId}-gradient`} aria-controls={`${tabsId}-gradient-panel`} aria-selected={!emojiMode} tabIndex={emojiMode ? -1 : 0} onClick={() => setDraft({...draft, mode: 'gradient'})}>渐变</button>
         </div>
-        {emojiMode && <>
+        {emojiMode && <div className="cover-tab-panel" role="tabpanel" id={`${tabsId}-emoji-panel`} aria-labelledby={`${tabsId}-emoji`}>
           <div className="cover-editor-row">
             <span className="cover-editor-label">平铺图案</span>
             <button type="button" className="cover-emoji-select" onClick={() => setPickerOpen(true)}><span aria-hidden="true">{emojis.join(' ') || '☺'}</span> 选择 emoji</button>
@@ -192,8 +199,8 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
             {pickerOpen && <Suspense fallback={<p>正在打开 emoji 列表…</p>}><EmojiCatalog selected={emojis} onPick={emoji => setDraft({...draft, mode: 'emoji', emoji: undefined, emojis: emojis.includes(emoji) ? emojis.filter(e => e !== emoji) : emojis.length < 3 ? [...emojis, emoji] : emojis})} /></Suspense>}
             <button type="button" className="cover-editor-save" onClick={() => setPickerOpen(false)}>完成选择</button>
           </Modal>
-        </>}
-        {!emojiMode && <>
+        </div>}
+        {!emojiMode && <div className="cover-tab-panel" role="tabpanel" id={`${tabsId}-gradient-panel`} aria-labelledby={`${tabsId}-gradient`}>
         <div className="cover-editor-row">
           <span className="cover-editor-label">三个颜色</span>
           <div className="cover-editor-swatches">
@@ -251,7 +258,7 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
           ))}
         </div>
 
-        </>}
+        </div>}
         </div>
         <div className="cover-editor-actions">
           <button type="button" className="cover-editor-restore" onClick={handleReset}>

@@ -332,10 +332,10 @@ it('emoji 模式最多三个图案，切换渐变后可找回并保存排列', a
   await userEvent.click(screen.getByRole('button', {name: '🦋 butterfly'}))
   expect((screen.getByRole('button', {name: '🐈 cat'}) as HTMLButtonElement).disabled).toBe(true)
   await userEvent.click(screen.getByRole('button', {name: '完成选择'}))
-  await userEvent.click(screen.getByRole('button', {name: '渐变', exact: true}))
+  await userEvent.click(screen.getByRole('tab', {name: '渐变', exact: true}))
   expect(document.querySelector('.cover-editor-preview .cover-pattern')).toBeNull()
   await userEvent.click(screen.getByRole('button', {name: '薄荷'}))
-  await userEvent.click(screen.getByRole('button', {name: 'emoji', exact: true}))
+  await userEvent.click(screen.getByRole('tab', {name: 'emoji', exact: true}))
   await userEvent.click(screen.getByRole('button', {name: '交错', exact: true}))
   await userEvent.click(screen.getByRole('button', {name: '保存'}))
   const cover = useBookStore.getState().library.books.find(b => b.id === book.id)?.cover
