@@ -44,8 +44,46 @@ export function randomCover(): Cover {
   }
 }
 
+// Sample the locally rendered emoji palette; use a pale tint so the symbols stay legible.
+const emojiBackgroundCache = new Map<string, string>()
+export function emojiBackground(cover: Cover): string {
+  const emojis = coverEmojis(cover)
+  const key = emojis.join('|')
+  const cached = emojiBackgroundCache.get(key)
+  if (cached) return cached
+  const fallback = '#f5f0e8'
+  if (!emojis.length || typeof document === 'undefined' || typeof CanvasRenderingContext2D === 'undefined') return fallback
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 48
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return fallback
+    const hues = new Array<number>(24).fill(0)
+    ctx.font = '36px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    for (const emoji of emojis) {
+      ctx.clearRect(0, 0, 48, 48)
+      ctx.fillText(emoji, 24, 24)
+      const pixels = ctx.getImageData(0, 0, 48, 48).data
+      for (let i = 0; i < pixels.length; i += 4) {
+        const r = pixels[i] / 255, g = pixels[i + 1] / 255, b = pixels[i + 2] / 255
+        const max = Math.max(r, g, b), min = Math.min(r, g, b), chroma = max - min
+        if (chroma < .12 || pixels[i + 3] < 128) continue
+        const hue = ((max === r ? (g - b) / chroma : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4) * 60 + 360) % 360
+        hues[Math.round(hue / 15) % 24] += chroma * pixels[i + 3] / 255
+      }
+    }
+    const dominant = hues.indexOf(Math.max(...hues))
+    const color = hues[dominant] > 0 ? hslToHex(dominant * 15, 38, 94) : fallback
+    if (emojiBackgroundCache.size > 256) emojiBackgroundCache.clear()
+    emojiBackgroundCache.set(key, color)
+    return color
+  } catch { return fallback }
+}
+
 export function coverToCss(cover: Cover): string {
-  if (isEmojiCover(cover)) return cover.background ?? '#f5f0e8'
+  if (isEmojiCover(cover)) return emojiBackground(cover)
   const [c1, c2, c3] = cover.colors
   const angle = cover.angle ?? 135
   return `linear-gradient(${angle}deg, ${c1}, ${c2}, ${c3})`
@@ -130,9 +168,10 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
   }
 
   return (
-    <Modal open={open} title={`封面 · ${book.title}`} onClose={onClose}>
+    <Modal open={open} title={`封面 · ${book.title}`} onClose={onClose} className="modal-backdrop--cover">
       <div className="cover-editor">
         <div className="cover-editor-preview" style={{ background: coverToCss(draft) }} data-texture={!emojiMode && draft.texture !== false}><CoverPattern cover={draft} /></div>
+        <div className="cover-editor-controls">
         <div className="cover-modes" role="group" aria-label="封面类型">
           <button type="button" aria-pressed={emojiMode} onClick={() => setDraft({...draft, mode: 'emoji', emojis: emojis.length ? emojis : ['🌿']})}>emoji</button>
           <button type="button" aria-pressed={!emojiMode} onClick={() => setDraft({...draft, mode: 'gradient'})}>渐变</button>
@@ -143,11 +182,11 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
             <button type="button" className="cover-emoji-select" onClick={() => setPickerOpen(true)}><span aria-hidden="true">{emojis.join(' ') || '☺'}</span> 选择 emoji</button>
           </div>
           <div className="cover-selected-emojis">{emojis.map(emoji => <button type="button" key={emoji} aria-label={`移除 ${emoji}`} onClick={() => setDraft({...draft, mode: 'emoji', emojis: emojis.filter(e => e !== emoji), emoji: undefined})}>{emoji} ×</button>)}</div>
-          <label className="cover-editor-row">背景颜色 <input type="color" aria-label="背景颜色" value={draft.background ?? '#f5f0e8'} onChange={e => setDraft({...draft, background: e.target.value})} /></label>
+          <div className="cover-editor-row"><span className="cover-editor-label">自动底色</span><span className="cover-auto-color" style={{background: emojiBackground(draft)}} aria-label="根据 emoji 自动配色" /><span className="cover-auto-hint">随图案自动搭配</span></div>
           <div className="cover-modes" role="group" aria-label="图案排列">
             {([['diagonal', '斜向'], ['grid', '整齐'], ['staggered', '交错']] as const).map(([key, label]) => <button type="button" key={key} aria-pressed={(draft.arrangement ?? 'diagonal') === key} onClick={() => setDraft({...draft, arrangement: key})}>{label}</button>)}
           </div>
-          <label>图案大小 <input aria-label="图案大小" type="range" min="24" max="96" value={draft.patternSize ?? 48} onChange={e => setDraft({...draft, patternSize: Number(e.target.value)})} /></label>
+          <label className="cover-editor-row"><span className="cover-editor-label">图案大小</span> <input aria-label="图案大小" type="range" min="24" max="96" value={draft.patternSize ?? 48} onChange={e => setDraft({...draft, patternSize: Number(e.target.value)})} /></label>
           <Modal open={pickerOpen} title="挑选 emoji" onClose={() => setPickerOpen(false)} className="modal-backdrop--emoji">
             <p>最多选择 3 个，点击已选 emoji 可取消（{emojis.length}/3）</p>
             {pickerOpen && <Suspense fallback={<p>正在打开 emoji 列表…</p>}><EmojiCatalog selected={emojis} onPick={emoji => setDraft({...draft, mode: 'emoji', emoji: undefined, emojis: emojis.includes(emoji) ? emojis.filter(e => e !== emoji) : emojis.length < 3 ? [...emojis, emoji] : emojis})} /></Suspense>}
@@ -213,6 +252,7 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
         </div>
 
         </>}
+        </div>
         <div className="cover-editor-actions">
           <button type="button" className="cover-editor-restore" onClick={handleReset}>
             恢复默认

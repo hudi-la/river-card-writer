@@ -297,3 +297,11 @@ Rollback: previous Pages production deployment `de16b947-bd5c-4b60-865b-88a3bac5
 - Validation: 889 tests / 76 files passed, plus final 23-test bookshelf run after solid-background styling; production build and diff check passed. Browser verified three-symbol selection, fourth-choice limit, all arrangements, pure background, mode switching and save on a local synthetic manuscript.
 - Rollback: previous Pages deployment above. Keep user cover metadata and manuscript content.
 - Published source `c223be2f2f2ca4dd6645b364949b52bc5156a488`, pushed and remote-verified on `codex/river-cover-modes-20261207`. Production/main Pages `200e4bb2-60eb-4439-a2d1-2bac4fde8a26` (`https://200e4bb2.card-writer.pages.dev`). Custom-domain index/share HTML and all five generated assets matched build bytes. Browser save/reopen verified three symbols and computed solid background (`background-image: none`).
+
+## 2026-12-07 — Compact cover editor and automatic emoji background
+
+- Live baseline verified against `c223be2f2f2ca4dd6645b364949b52bc5156a488` / Pages `200e4bb2-60eb-4439-a2d1-2bac4fde8a26`.
+- Cover dialog is capped at 620px with preview on the left, controls on the right and a separate compact action row. Below 540px it stacks with a smaller preview; controls and presets fit the available width.
+- Emoji backgrounds now derive automatically from the dominant chromatic hue of the locally rendered selected symbols, using a pale solid tint. The manual background input is replaced by an automatic-color swatch. Sampling is cached, runs locally, and falls back to warm cream if canvas or chromatic pixels are unavailable. No external requests or stored manuscript changes.
+- Validation: 889 tests / 76 files passed for layout, final 23 bookshelf tests passed after automatic-color change; build and diff check passed. Browser verified emoji and gradient desktop layouts, a 390px viewport without dialog horizontal overflow, and cherry blossom producing a pale pink background.
+- Rollback: baseline deployment above; no schema migration.
