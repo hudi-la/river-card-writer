@@ -224,7 +224,7 @@ describe('Bookshelf', () => {
 
       expect(screen.queryByRole('dialog')).toBeNull()
       const updated = useBookStore.getState().library.books.find((b) => b.id === book.id)
-      expect(updated?.cover).toEqual({ colors: ['#eee2d3', '#c9b8a8', '#8fa6a3'], angle: 135, texture: true })
+      expect(updated?.cover).toEqual({ colors: ['#eee2d3', '#c9b8a8', '#8fa6a3'], angle: 135, texture: true, mode: 'gradient' })
 
       const cover = card.querySelector('.book-cover') as HTMLElement
       expect(cover.style.backgroundImage).toBe(normalizeGradient('linear-gradient(135deg, #eee2d3, #c9b8a8, #8fa6a3)'))
@@ -320,15 +320,28 @@ it('封面菜单使用独立浮层，删除入口不受封面裁切', async () =
   expect(menu.parentElement).toBe(document.body)
   expect((menu as HTMLElement).style.position).toBe('fixed')
 })
-it('emoji 平铺可保存，换渐变预设保留图案', async () => {
+it('emoji 模式最多三个图案，切换渐变后可找回并保存排列', async () => {
   const book = useBookStore.getState().addBook('图案验收')
+  useBookStore.getState().setBookCover(book.id, {colors: ['#eeeeee', '#ffffff', '#cccccc'], emoji: '🌿'})
   render(<Bookshelf />)
   await userEvent.click(screen.getByRole('button', {name: '《图案验收》的更多操作'}))
   await userEvent.click(screen.getByRole('button', {name: '自定义封面'}))
+  expect(screen.queryByRole('slider', {name: '渐变角度'})).toBeNull()
   await userEvent.click(screen.getByRole('button', {name: '选择 emoji'}))
-  await userEvent.click(await screen.findByRole('button', {name: '🌿 herb'}))
+  await userEvent.click(await screen.findByRole('button', {name: '🌸 cherry blossom'}))
+  await userEvent.click(screen.getByRole('button', {name: '🦋 butterfly'}))
+  expect((screen.getByRole('button', {name: '🐈 cat'}) as HTMLButtonElement).disabled).toBe(true)
+  await userEvent.click(screen.getByRole('button', {name: '完成选择'}))
+  await userEvent.click(screen.getByRole('button', {name: '渐变', exact: true}))
+  expect(document.querySelector('.cover-editor-preview .cover-pattern')).toBeNull()
   await userEvent.click(screen.getByRole('button', {name: '薄荷'}))
+  await userEvent.click(screen.getByRole('button', {name: 'emoji', exact: true}))
+  await userEvent.click(screen.getByRole('button', {name: '交错', exact: true}))
   await userEvent.click(screen.getByRole('button', {name: '保存'}))
-  expect(useBookStore.getState().library.books.find(b => b.id === book.id)?.cover?.emoji).toBe('🌿')
+  const cover = useBookStore.getState().library.books.find(b => b.id === book.id)?.cover
+  expect(cover?.emojis).toEqual(['🌿', '🌸', '🦋'])
+  expect(cover?.mode).toBe('emoji')
+  expect(cover?.arrangement).toBe('staggered')
   expect(document.querySelector('.book-cover .cover-pattern')).toBeTruthy()
+  expect(document.querySelector('.book-cover .cover-pattern')?.closest('.book-cover')?.classList.contains('book-cover--no-texture')).toBe(true)
 })

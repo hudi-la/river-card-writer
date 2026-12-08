@@ -1,5 +1,5 @@
 import { BookActions } from './BookActions'
-import { CoverPattern } from './CoverEditor'
+import { CoverPattern, isEmojiCover } from './CoverEditor'
 import { RecoverManuscripts } from './RecoverManuscripts'
 import { useState, useEffect, useRef } from 'react'
 import { Plus, Palette, Trash2, Download, Smile, MoreHorizontal, Pencil, Info } from 'lucide-react'
@@ -38,7 +38,7 @@ function BookCard({ book }: { book: Book }) {
   const [draft, setDraft] = useState(book.title)
   // 有自定义封面、且没被明确关掉纹理时才叠加那层细纹理；自动渐变封面维持老样子
   // （一直都带纹理），不需要额外判断。
-  const hasTexture = !isValidCover(book.cover) || book.cover.texture !== false
+  const hasTexture = !isValidCover(book.cover) || (!isEmojiCover(book.cover) && book.cover.texture !== false)
 
   const commitRename = () => {
     const title = draft.trim()
@@ -50,7 +50,7 @@ function BookCard({ book }: { book: Book }) {
     <div className="book-card" onClick={() => !editing && openBook(book.id)}>
       <div
         className={`book-cover${hasTexture ? '' : ' book-cover--no-texture'}`}
-        style={{ backgroundImage: coverBackground(book) }}
+        style={{ background: coverBackground(book) }}
       >
         <CoverPattern cover={book.cover} />
         <button type="button" className="shelf-open" aria-label={`打开《${book.title}》`} onClick={(e) => { e.stopPropagation(); openBook(book.id) }} />

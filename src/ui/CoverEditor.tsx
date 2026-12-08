@@ -1,7 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-const EmojiCatalog = lazy(() => import('./emoji/EmojiCatalog'))
 import { useBookStore, type Book, type Cover } from '../state/bookStore'
 import { Modal } from './Modal'
+const EmojiCatalog = lazy(() => import('./emoji/EmojiCatalog'))
+
+export const isEmojiCover = (cover?: Cover) => cover?.mode === 'emoji' || (!cover?.mode && !!cover?.emoji)
+const coverEmojis = (cover?: Cover) => cover?.emojis ?? (cover?.emoji ? [cover.emoji] : [])
 
 // 标准 HSL -> hex 转换：presets 和随机封面都要喂给原生 <input type=color>（只吃
 // #rrggbb），统一走这一个转换，不各自造轮子。
@@ -42,6 +45,7 @@ export function randomCover(): Cover {
 }
 
 export function coverToCss(cover: Cover): string {
+  if (isEmojiCover(cover)) return cover.background ?? '#f5f0e8'
   const [c1, c2, c3] = cover.colors
   const angle = cover.angle ?? 135
   return `linear-gradient(${angle}deg, ${c1}, ${c2}, ${c3})`
@@ -63,6 +67,9 @@ export function CoverPattern({ cover }: { cover?: Cover }) {
   const ref = useRef<HTMLDivElement>(null)
   const [extent, setExtent] = useState(240)
   const size = cover?.patternSize ?? 48
+  const emojis = coverEmojis(cover)
+  const visible = isEmojiCover(cover) && emojis.length > 0
+  const arrangement = cover?.arrangement ?? 'diagonal'
   useEffect(() => {
     const el = ref.current
     if (!el) return
@@ -72,15 +79,15 @@ export function CoverPattern({ cover }: { cover?: Cover }) {
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [!!cover?.emoji])
-  if (!cover?.emoji) return null
+  }, [visible])
+  if (!visible) return null
   // An origin at the exact center stays fixed when spacing or cover dimensions change.
   // Extend the rotated lattice past every corner, then clip at the cover boundary.
   const radius = Math.ceil(extent / size) + 1
   const points = Array.from({length: radius * 2 + 1}, (_, i) => i - radius)
   return <div ref={ref} className="cover-pattern" aria-hidden="true">
-    <div className="cover-pattern-plane" style={{fontSize: size * .55}}>
-      {points.flatMap(y => points.map(x => <span key={`${x}:${y}`} style={{left: x * size, top: y * size, width: size, height: size}}>{cover.emoji}</span>))}
+    <div className="cover-pattern-plane" style={{fontSize: size * .55, transform: arrangement === 'diagonal' ? 'rotate(-25deg)' : 'none'}}>
+      {points.flatMap(y => points.map(x => <span key={`${x}:${y}`} style={{left: (x + (arrangement === 'staggered' && Math.abs(y % 2) === 1 ? .5 : 0)) * size, top: y * size, width: size, height: size}}>{emojis[((x + y) % emojis.length + emojis.length) % emojis.length]}</span>))}
     </div>
   </div>
 }
@@ -103,6 +110,9 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
     if (open) setDraft(book.cover ?? autoCover(book.id))
   }
 
+  const emojiMode = isEmojiCover(draft)
+  const emojis = coverEmojis(draft)
+
   const setColor = (i: 0 | 1 | 2, value: string) => {
     const colors = [...draft.colors] as [string, string, string]
     colors[i] = value
@@ -122,17 +132,29 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
   return (
     <Modal open={open} title={`封面 · ${book.title}`} onClose={onClose}>
       <div className="cover-editor">
-        <div className="cover-editor-preview" style={{ backgroundImage: coverToCss(draft) }} data-texture={draft.texture !== false}><CoverPattern cover={draft} /></div>
-        <div className="cover-editor-row">
-          <span className="cover-editor-label">平铺图案</span>
-          <button type="button" className="cover-emoji-select" onClick={() => setPickerOpen(true)}><span aria-hidden="true">{draft.emoji || '☺'}</span> 选择 emoji</button>
-          <button type="button" className="cover-pattern-clear" onClick={() => setDraft({...draft, emoji: undefined})}>无图案</button>
+        <div className="cover-editor-preview" style={{ background: coverToCss(draft) }} data-texture={!emojiMode && draft.texture !== false}><CoverPattern cover={draft} /></div>
+        <div className="cover-modes" role="group" aria-label="封面类型">
+          <button type="button" aria-pressed={emojiMode} onClick={() => setDraft({...draft, mode: 'emoji', emojis: emojis.length ? emojis : ['🌿']})}>emoji</button>
+          <button type="button" aria-pressed={!emojiMode} onClick={() => setDraft({...draft, mode: 'gradient'})}>渐变</button>
         </div>
-        <Modal open={pickerOpen} title="挑选 emoji" onClose={() => setPickerOpen(false)} className="modal-backdrop--emoji">
-          {pickerOpen && <Suspense fallback={<p>正在打开 emoji 列表…</p>}><EmojiCatalog selected={draft.emoji} onPick={emoji => { setDraft({...draft, emoji}); setPickerOpen(false) }} /></Suspense>}
-        </Modal>
-        <label>图案大小 <input aria-label="图案大小" type="range" min="24" max="96" value={draft.patternSize ?? 48} onChange={e => setDraft({...draft, patternSize: Number(e.target.value)})} /></label>
-
+        {emojiMode && <>
+          <div className="cover-editor-row">
+            <span className="cover-editor-label">平铺图案</span>
+            <button type="button" className="cover-emoji-select" onClick={() => setPickerOpen(true)}><span aria-hidden="true">{emojis.join(' ') || '☺'}</span> 选择 emoji</button>
+          </div>
+          <div className="cover-selected-emojis">{emojis.map(emoji => <button type="button" key={emoji} aria-label={`移除 ${emoji}`} onClick={() => setDraft({...draft, mode: 'emoji', emojis: emojis.filter(e => e !== emoji), emoji: undefined})}>{emoji} ×</button>)}</div>
+          <label className="cover-editor-row">背景颜色 <input type="color" aria-label="背景颜色" value={draft.background ?? '#f5f0e8'} onChange={e => setDraft({...draft, background: e.target.value})} /></label>
+          <div className="cover-modes" role="group" aria-label="图案排列">
+            {([['diagonal', '斜向'], ['grid', '整齐'], ['staggered', '交错']] as const).map(([key, label]) => <button type="button" key={key} aria-pressed={(draft.arrangement ?? 'diagonal') === key} onClick={() => setDraft({...draft, arrangement: key})}>{label}</button>)}
+          </div>
+          <label>图案大小 <input aria-label="图案大小" type="range" min="24" max="96" value={draft.patternSize ?? 48} onChange={e => setDraft({...draft, patternSize: Number(e.target.value)})} /></label>
+          <Modal open={pickerOpen} title="挑选 emoji" onClose={() => setPickerOpen(false)} className="modal-backdrop--emoji">
+            <p>最多选择 3 个，点击已选 emoji 可取消（{emojis.length}/3）</p>
+            {pickerOpen && <Suspense fallback={<p>正在打开 emoji 列表…</p>}><EmojiCatalog selected={emojis} onPick={emoji => setDraft({...draft, mode: 'emoji', emoji: undefined, emojis: emojis.includes(emoji) ? emojis.filter(e => e !== emoji) : emojis.length < 3 ? [...emojis, emoji] : emojis})} /></Suspense>}
+            <button type="button" className="cover-editor-save" onClick={() => setPickerOpen(false)}>完成选择</button>
+          </Modal>
+        </>}
+        {!emojiMode && <>
         <div className="cover-editor-row">
           <span className="cover-editor-label">三个颜色</span>
           <div className="cover-editor-swatches">
@@ -170,7 +192,7 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
             />
             纹理
           </label>
-          <button type="button" className="cover-editor-shuffle" onClick={() => setDraft({ ...randomCover(), emoji: draft.emoji, patternSize: draft.patternSize })}>
+          <button type="button" className="cover-editor-shuffle" onClick={() => setDraft({ ...draft, ...randomCover(), mode: 'gradient' })}>
             🎲 随机
           </button>
         </div>
@@ -183,13 +205,14 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
               className="cover-editor-preset"
               title={p.name}
               style={{ backgroundImage: coverToCss(p.cover) }}
-              onClick={() => setDraft({ ...p.cover, emoji: draft.emoji, patternSize: draft.patternSize })}
+              onClick={() => setDraft({ ...draft, ...p.cover, mode: 'gradient' })}
             >
               <span className="cover-editor-preset-name">{p.name}</span>
             </button>
           ))}
         </div>
 
+        </>}
         <div className="cover-editor-actions">
           <button type="button" className="cover-editor-restore" onClick={handleReset}>
             恢复默认

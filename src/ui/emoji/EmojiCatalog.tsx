@@ -18,7 +18,7 @@ const KEYWORDS: Record<string, string> = {
   '✨': '闪光 星星', '⭐': '星星', '❤️': '心 爱 红心', '🌈': '彩虹',
 }
 
-export default function EmojiCatalog({ selected, onPick }: { selected?: string; onPick: (emoji: string) => void }) {
+export default function EmojiCatalog({ selected, onPick }: { selected?: string[]; onPick: (emoji: string) => void }) {
   const [category, setCategory] = useState('common')
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(120)
@@ -33,7 +33,7 @@ export default function EmojiCatalog({ selected, onPick }: { selected?: string; 
       {Object.entries({ common: '常用', ...GROUPS }).map(([key, name]) => <button type="button" key={key} aria-pressed={!q && category === key} onClick={() => { setCategory(key); setQuery(''); setLimit(120) }}>{name}</button>)}
     </div>
     <div className="emoji-catalog-grid" role="group" aria-label="可选 emoji">
-      {items.slice(0, limit).map(([emoji, name]) => <button type="button" key={emoji} title={`${emoji} ${KEYWORDS[emoji] ?? name}`} aria-label={`${emoji} ${name}`} aria-pressed={selected === emoji} onClick={() => onPick(emoji)}>{emoji}</button>)}
+      {items.slice(0, limit).map(([emoji, name]) => <button type="button" key={emoji} title={`${emoji} ${KEYWORDS[emoji] ?? name}`} aria-label={`${emoji} ${name}`} aria-pressed={selected?.includes(emoji) ?? false} disabled={(selected?.length ?? 0) >= 3 && !selected?.includes(emoji)} onClick={() => onPick(emoji)}>{emoji}</button>)}
     </div>
     {!items.length && <p role="status">没有找到，试试分类浏览或其他关键词。</p>}
     {items.length > limit && <button type="button" className="emoji-more" onClick={() => setLimit(v => v + 120)}>显示更多（还有 {items.length - limit} 个）</button>}

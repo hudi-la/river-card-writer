@@ -20,7 +20,7 @@ export type Box = { id: string; name: string; cards: any[]; emoji?: string; colo
 // 自定义封面（可选）：三色渐变 + 可调角度 + 可选纹理开关。缺失时封面回退到
 // coverGradient(id) 那个自动哈希渐变——这是唯一的新增可选属性，绝不影响
 // doc/boxes，也绝不会让没设置过封面的老书/新书表现有任何变化。
-export type Cover = { colors: [string, string, string]; angle?: number; texture?: boolean; emoji?: string; patternSize?: number }
+export type Cover = { colors: [string, string, string]; angle?: number; texture?: boolean; emoji?: string; emojis?: string[]; mode?: 'emoji' | 'gradient'; background?: string; arrangement?: 'diagonal' | 'grid' | 'staggered'; patternSize?: number }
 
 // 宽松校验，永不抛出：只要求 colors 是三个字符串；angle/texture 存在时要求
 // 类型对——不对的形状（脏数据、以后格式演化留下的旧样子）一律当"没有封面"处理，
@@ -32,6 +32,10 @@ export function isValidCover(raw: any): raw is Cover {
   if (raw.angle !== undefined && typeof raw.angle !== 'number') return false
   if (raw.texture !== undefined && typeof raw.texture !== 'boolean') return false
   if (raw.emoji !== undefined && (typeof raw.emoji !== 'string' || raw.emoji.length > 32)) return false
+  if (raw.mode !== undefined && !['emoji', 'gradient'].includes(raw.mode)) return false
+  if (raw.background !== undefined && (typeof raw.background !== 'string' || !/^#[0-9a-f]{6}$/i.test(raw.background))) return false
+  if (raw.arrangement !== undefined && !['diagonal', 'grid', 'staggered'].includes(raw.arrangement)) return false
+  if (raw.emojis !== undefined && (!Array.isArray(raw.emojis) || raw.emojis.length > 3 || !raw.emojis.every((e: any) => typeof e === 'string' && e.length > 0 && e.length <= 32))) return false
   if (raw.patternSize !== undefined && (!Number.isFinite(raw.patternSize) || raw.patternSize < 24 || raw.patternSize > 96)) return false
   return true
 }

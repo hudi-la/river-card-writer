@@ -1544,3 +1544,9 @@ button.shelf-add-book, button.box-tile-add { border: 0; padding: 0; background: 
 .emoji-more { margin-top: 14px; width: 100%; }
 .cover-emoji-select { display: inline-flex; align-items: center; gap: 8px; }
 .cover-emoji-select span { font-size: 26px; }
+
+.cover-modes, .cover-selected-emojis { display: flex; gap: 8px; flex-wrap: wrap; }
+.cover-modes button, .cover-selected-emojis button { border: 1px solid var(--hair); border-radius: 8px; background: var(--paper); color: var(--ink); padding: 8px 16px; font: inherit; cursor: pointer; }
+.cover-modes button[aria-pressed="true"] { background: #e5eee7; border-color: #779a83; }
+.emoji-catalog-grid button:disabled { opacity: .3; cursor: default; }
+.cover-selected-emojis button { font-size: 22px; }

@@ -288,3 +288,11 @@ Rollback: previous Pages production deployment `de16b947-bd5c-4b60-865b-88a3bac5
 - Rollback: baseline Pages deployment above; preserve existing cover metadata and user content.
 - Published source `a3295ec9c72ba595e33d7f0691c5ae28e8ea5fe0`, pushed and remote-verified on GitHub branch `codex/river-centered-emoji-20261207`. Production/main deployment `46be855b-58b2-4359-a251-2fab267b050a` (`https://46be855b.card-writer.pages.dev`).
 - Custom-domain index/share HTML and all five generated assets, including the lazy emoji catalog, matched local build bytes. Production browser opened the visual picker successfully; preview was closed without saving changes to any user cover.
+
+## 2026-12-07 — Separate cover modes, multi-emoji selection and arrangements
+
+- Baseline live assets verified against source `a3295ec9c72ba595e33d7f0691c5ae28e8ea5fe0`, deployment `46be855b-58b2-4359-a251-2fab267b050a`.
+- Split cover editing into emoji and gradient modes. Emoji mode has a configurable solid background without texture/gradient and up to three distinct symbols selected visually. Gradient controls remain separate; switching modes preserves each mode's settings.
+- Center-anchored diagonal, grid and staggered arrangements alternate chosen symbols; size adjustment retains the center. Legacy single-emoji covers render in emoji mode and remain editable without losing their pattern. Additive optional metadata is validated by existing backup import; no schema or content migration.
+- Validation: 889 tests / 76 files passed, plus final 23-test bookshelf run after solid-background styling; production build and diff check passed. Browser verified three-symbol selection, fourth-choice limit, all arrangements, pure background, mode switching and save on a local synthetic manuscript.
+- Rollback: previous Pages deployment above. Keep user cover metadata and manuscript content.
