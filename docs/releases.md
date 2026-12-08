@@ -323,3 +323,12 @@ Rollback: previous Pages production deployment `de16b947-bd5c-4b60-865b-88a3bac5
 - Validation: 889 tests / 76 files passed; production build and diff check passed. Browser confirmed rose-colored cherry blossom background and a saturated green/purple randomized gradient.
 - Rollback: baseline Pages deployment; no content or schema migration.
 - Published source `703bfd5881e43145b8bbfd7d729104b78c3710f7`, pushed and remote-verified on `codex/river-rich-colors-20261207`. Production/main Pages `5abdc0a9-6c4a-4b14-a65b-955439877b42` (`https://5abdc0a9.card-writer.pages.dev`). Custom-domain index/share HTML and all five generated assets matched build bytes.
+
+## 2026-12-07 — Harmonized palettes and manual emoji backgrounds
+
+- Baseline live assets verified against `703bfd5` / Pages `5abdc0a9`.
+- Replace wide hue jumps with ten curated neighboring-color gradient palettes, spanning warm, cool, bright and deeper options. Random selection and stable automatic covers share these palettes; saved gradient colors are preserved.
+- Emoji recommendations normalize each symbol's contribution, ignore low-chroma/shadow pixels for hue detection, smooth adjacent hue bins and choose a matching four-color candidate set. Rank supporting colors by minimum per-symbol weighted OKLab pixel distance, with a small curated-order preference. This heuristic balances foreground separation and coordinated palettes rather than imposing a fixed dark HSL value. It is not a formal accessibility contrast guarantee.
+- Restore free background color selection, add four recommended swatches and an automatic-color reset. Manual color overrides persist through the existing cover.background field and remain until explicitly reset; no schema migration. Native color input updates preview on input as well as change.
+- Validation: 889 tests / 76 files passed, then 23 bookshelf tests after native input handling adjustment; build and diff check passed. Browser verified cherry blossom/mint pairing, recommended swatches, arbitrary custom color preview, save/reopen retaining the exact hex value, and return to automatic mode.
+- Rollback: baseline deployment above; preserve all stored user colors and manuscript content.

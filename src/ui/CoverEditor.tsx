@@ -30,66 +30,89 @@ export const COVER_PRESETS: { name: string; cover: Cover }[] = [
   { name: '紫罗兰', cover: { colors: ['#a98cc4', '#7fa3c4', '#c9b8e0'], angle: 150, texture: true } },
 ]
 
-// Saturated palettes span bright, jewel and dark colors instead of pastel-only output.
-const COLOR_PROFILES = [
-  [[82, 53], [76, 40], [88, 58]],
-  [[72, 35], [80, 47], [68, 26]],
-  [[66, 22], [76, 34], [84, 45]],
-] as const
-function palette(hues: number[], profile: number): [string, string, string] {
-  return hues.map((hue, i) => hslToHex(hue, ...COLOR_PROFILES[profile][i])) as [string, string, string]
-}
+// Curated neighboring-color gradients avoid muddy complementary-color midpoints.
+const GRADIENT_PALETTES: [string, string, string][] = [
+  ['#f6ca68', '#ef9566', '#df6e83'], ['#f3b6b0', '#dd83ac', '#a46eb4'],
+  ['#9bd4c3', '#4cafa8', '#298894'], ['#9ec8ed', '#7198d4', '#6c72bb'],
+  ['#d2c4eb', '#a695d3', '#797abd'], ['#e4d080', '#b9c67c', '#77ad8e'],
+  ['#3d9b9d', '#287480', '#24516c'], ['#a56898', '#76558d', '#4e4d7c'],
+  ['#e0a46d', '#c6785d', '#a45160'], ['#79c6d2', '#569fc5', '#527bb4'],
+]
 export function randomCover(): Cover {
-  const hue1 = Math.floor(Math.random() * 360)
-  const hue2 = (hue1 + 40 + Math.floor(Math.random() * 60)) % 360
-  const hue3 = (hue1 + 160 + Math.floor(Math.random() * 60)) % 360
-  return {
-    colors: palette([hue1, hue2, hue3], Math.floor(Math.random() * COLOR_PROFILES.length)),
-    angle: Math.floor(Math.random() * 360),
-    texture: true,
-  }
+  return { colors: [...GRADIENT_PALETTES[Math.floor(Math.random() * GRADIENT_PALETTES.length)]], angle: Math.floor(Math.random() * 360), texture: true }
 }
 
-// Sample the locally rendered emoji palette and retain a rich, contrasting background.
-const emojiBackgroundCache = new Map<string, string>()
-export function emojiBackground(cover: Cover): string {
+// Palette pairs balance the emoji's color with clean supporting colors.
+// Pixel distance is measured in OKLab so brightness and chroma are comparable.
+function oklab(r: number, g: number, b: number): number[] {
+  const linear = (v: number) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4
+  r = linear(r); g = linear(g); b = linear(b)
+  const l = Math.cbrt(.4122214708*r + .5363325363*g + .0514459929*b)
+  const m = Math.cbrt(.2119034982*r + .6806995451*g + .1073969566*b)
+  const s = Math.cbrt(.0883024619*r + .2817188376*g + .6299787005*b)
+  return [.2104542553*l + .793617785*m - .0040720468*s, 1.9779984951*l - 2.428592205*m + .4505937099*s, .0259040371*l + .7827717662*m - .808675766*s]
+}
+const FALLBACK_COLORS = ['#a9cfc0', '#edc778', '#9bbbd9', '#d9b1c4']
+const emojiPaletteCache = new Map<string, string[]>()
+export function emojiPalette(cover: Cover): string[] {
   const emojis = coverEmojis(cover)
   const key = emojis.join('|')
-  const cached = emojiBackgroundCache.get(key)
+  const cached = emojiPaletteCache.get(key)
   if (cached) return cached
-  const fallback = '#3b5268'
-  if (!emojis.length || typeof document === 'undefined' || typeof CanvasRenderingContext2D === 'undefined') return fallback
+  if (!emojis.length || typeof document === 'undefined' || typeof CanvasRenderingContext2D === 'undefined') return FALLBACK_COLORS
   try {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 48
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
-    if (!ctx) return fallback
+    if (!ctx) return FALLBACK_COLORS
     const hues = new Array<number>(24).fill(0)
+    const samples: { lab: number[]; weight: number }[][] = []
     ctx.font = '36px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     for (const emoji of emojis) {
-      ctx.clearRect(0, 0, 48, 48)
-      ctx.fillText(emoji, 24, 24)
+      ctx.clearRect(0, 0, 48, 48); ctx.fillText(emoji, 24, 24)
       const pixels = ctx.getImageData(0, 0, 48, 48).data
+      const group: { lab: number[]; weight: number }[] = []
+      const localHues = new Array<number>(24).fill(0)
       for (let i = 0; i < pixels.length; i += 4) {
-        const r = pixels[i] / 255, g = pixels[i + 1] / 255, b = pixels[i + 2] / 255
-        const max = Math.max(r, g, b), min = Math.min(r, g, b), chroma = max - min
-        if (chroma < .12 || pixels[i + 3] < 128) continue
-        const hue = ((max === r ? (g - b) / chroma : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4) * 60 + 360) % 360
-        hues[Math.round(hue / 15) % 24] += chroma * pixels[i + 3] / 255
+        if (pixels[i + 3] < 192) continue
+        const r = pixels[i]/255, g = pixels[i+1]/255, b = pixels[i+2]/255
+        const max = Math.max(r,g,b), min = Math.min(r,g,b), chroma = max-min
+        const weight = Math.max(.08, chroma)
+        group.push({lab: oklab(r,g,b), weight})
+        if (chroma < .15 || max < .25) continue
+        const hue = ((max === r ? (g-b)/chroma : max === g ? (b-r)/chroma+2 : (r-g)/chroma+4)*60+360)%360
+        localHues[Math.round(hue/15)%24] += chroma
       }
+      const total = localHues.reduce((a,b) => a+b, 0)
+      localHues.forEach((v,i) => { hues[i] += total ? v/total : 0 })
+      if (group.length) samples.push(group)
     }
-    const dominant = hues.indexOf(Math.max(...hues))
-    const color = hues[dominant] > 0 ? hslToHex(dominant * 15, 62, 38) : fallback
-    if (emojiBackgroundCache.size > 256) emojiBackgroundCache.clear()
-    emojiBackgroundCache.set(key, color)
-    return color
-  } catch { return fallback }
+    // Smooth adjacent hue bins so small rendering differences don't change the pairing.
+    const smooth = hues.map((v,i) => v + .5*(hues[(i+23)%24]+hues[(i+1)%24]))
+    const hue = smooth.indexOf(Math.max(...smooth))*15
+    const candidates = Math.max(...smooth) === 0 ? FALLBACK_COLORS :
+      hue < 45 || hue >= 345 ? ['#91c9bd','#a0bfdf','#efc982','#dfafc1'] :
+      hue < 90 ? ['#91b6dc','#b2a1d4','#91c9bd','#e6b091'] :
+      hue < 170 ? ['#efd083','#e8b099','#a5bddb','#c3b1da'] :
+      hue < 260 ? ['#efbf8d','#eed38d','#e4afbf','#b2cfb1'] :
+      ['#92cbb8','#efd083','#a1c7dd','#e9b59b']
+    const scored = candidates.map((color, index) => {
+      const lab = oklab(parseInt(color.slice(1,3),16)/255, parseInt(color.slice(3,5),16)/255, parseInt(color.slice(5,7),16)/255)
+      const distances = samples.map(group => group.reduce((sum,p) => sum + Math.hypot(...p.lab.map((v,i) => v-lab[i]))*p.weight, 0) / group.reduce((sum,p) => sum+p.weight, 0))
+      // Favor separation for the least-visible selected emoji, with a small palette-order preference.
+      return {color, score: (distances.length ? Math.min(...distances) : 0) - index*.015}
+    }).sort((a,b) => b.score-a.score)
+    const result = scored.map(x => x.color)
+    if (emojiPaletteCache.size > 256) emojiPaletteCache.clear()
+    emojiPaletteCache.set(key,result)
+    return result
+  } catch { return FALLBACK_COLORS }
 }
+export function emojiBackground(cover: Cover): string { return emojiPalette(cover)[0] }
 
 export function coverToCss(cover: Cover): string {
-  if (isEmojiCover(cover)) return emojiBackground(cover)
+  if (isEmojiCover(cover)) return cover.background ?? emojiBackground(cover)
   const [c1, c2, c3] = cover.colors
   const angle = cover.angle ?? 135
   return `linear-gradient(${angle}deg, ${c1}, ${c2}, ${c3})`
@@ -101,10 +124,7 @@ export function coverToCss(cover: Cover): string {
 export function autoCover(id: string): Cover {
   let h = 0
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
-  const hue1 = h % 360
-  const hue2 = (hue1 + 40 + ((h >> 3) % 60)) % 360
-  const hue3 = (hue1 + 160 + ((h >> 7) % 60)) % 360
-  return { colors: palette([hue1, hue2, hue3], (h >>> 12) % COLOR_PROFILES.length), angle: 135, texture: true }
+  return { colors: [...GRADIENT_PALETTES[h % GRADIENT_PALETTES.length]], angle: 135, texture: true }
 }
 
 export function CoverPattern({ cover }: { cover?: Cover }) {
@@ -195,7 +215,8 @@ export function CoverEditorModal({ book, open, onClose }: { book: Book; open: bo
             <button type="button" className="cover-emoji-select" onClick={() => setPickerOpen(true)}><span aria-hidden="true">{emojis.join(' ') || '☺'}</span> 选择 emoji</button>
           </div>
           <div className="cover-selected-emojis">{emojis.map(emoji => <button type="button" key={emoji} aria-label={`移除 ${emoji}`} onClick={() => setDraft({...draft, mode: 'emoji', emojis: emojis.filter(e => e !== emoji), emoji: undefined})}>{emoji} ×</button>)}</div>
-          <div className="cover-editor-row"><span className="cover-editor-label">自动底色</span><span className="cover-auto-color" style={{background: emojiBackground(draft)}} aria-label="根据 emoji 自动配色" /><span className="cover-auto-hint">随图案自动搭配</span></div>
+          <div className="cover-editor-row"><span className="cover-editor-label">背景颜色</span><input type="color" aria-label="背景颜色" value={draft.background ?? emojiBackground(draft)} onInput={e => setDraft({...draft, background: e.currentTarget.value})} onChange={e => setDraft({...draft, background: e.target.value})} /><button type="button" className="cover-auto-button" aria-pressed={!draft.background} onClick={() => setDraft({...draft, background: undefined})}>自动配色</button></div>
+          <div className="cover-editor-row"><span className="cover-editor-label">推荐底色</span><div className="cover-color-options">{emojiPalette(draft).map((color, i) => <button type="button" key={color} aria-label={`推荐底色 ${i+1}`} aria-pressed={(draft.background ?? emojiBackground(draft)) === color} style={{background: color}} onClick={() => setDraft({...draft, background: color})} />)}</div></div>
           <div className="cover-modes" role="group" aria-label="图案排列">
             {([['diagonal', '斜向'], ['grid', '整齐'], ['staggered', '交错']] as const).map(([key, label]) => <button type="button" key={key} aria-pressed={(draft.arrangement ?? 'diagonal') === key} onClick={() => setDraft({...draft, arrangement: key})}>{label}</button>)}
           </div>

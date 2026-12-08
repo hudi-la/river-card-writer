@@ -1585,3 +1585,9 @@ button.shelf-add-book, button.box-tile-add { border: 0; padding: 0; background: 
 .cover-type-tabs [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; bottom: -1px; left: 0; right: 0; height: 2px; background: #779a83; }
 .cover-type-tabs [role="tab"]:focus-visible { outline: 2px solid #779a83; outline-offset: 3px; }
 .cover-tab-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+.cover-auto-button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; padding: 4px 6px; cursor: pointer; }
+.cover-auto-button[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.cover-color-options { display: flex; gap: 8px; }
+.cover-color-options button { width: 28px; height: 28px; border: 1px solid rgba(0,0,0,.12); border-radius: 50%; cursor: pointer; }
+.cover-color-options button[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
