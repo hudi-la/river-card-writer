@@ -322,3 +322,4 @@ Rollback: previous Pages production deployment `de16b947-bd5c-4b60-865b-88a3bac5
 - Emoji automatic backgrounds retain the detected dominant hue at 62% saturation / 38% lightness instead of the old 38% / 94% pastel tint. Neutral fallback is slate blue. This rendering update applies to existing emoji covers without rewriting content.
 - Validation: 889 tests / 76 files passed; production build and diff check passed. Browser confirmed rose-colored cherry blossom background and a saturated green/purple randomized gradient.
 - Rollback: baseline Pages deployment; no content or schema migration.
+- Published source `703bfd5881e43145b8bbfd7d729104b78c3710f7`, pushed and remote-verified on `codex/river-rich-colors-20261207`. Production/main Pages `5abdc0a9-6c4a-4b14-a65b-955439877b42` (`https://5abdc0a9.card-writer.pages.dev`). Custom-domain index/share HTML and all five generated assets matched build bytes.
