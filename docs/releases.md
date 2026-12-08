@@ -313,3 +313,4 @@ Rollback: previous Pages production deployment `de16b947-bd5c-4b60-865b-88a3bac5
 - Replace separate emoji/gradient buttons with a shared tab strip and selected underline. Add tablist/tab/tabpanel semantics, roving focus and Left/Right/Home/End keyboard switching. Existing mode settings remain intact.
 - Validation: 889 tests / 76 files passed; production build and diff check passed. Browser verified visual layout and keyboard switching in both directions.
 - Rollback: baseline deployment above; no data or schema changes.
+- Published source `cb5bd2027aeebf48f201d552a64c490b9d4ec803`, pushed and remote-verified on `codex/river-cover-tabs-20261207`. Production/main Pages `81551cef-ab6e-4b08-b091-cd132c987d6f` (`https://81551cef.card-writer.pages.dev`). Custom-domain index/share HTML and all five generated assets matched build bytes.
